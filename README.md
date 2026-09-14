@@ -39,6 +39,23 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 
 ## Changelog
 
+- **2026-09-14 — v1.2.0 (unreleased, compile PASSED 86%):** evening batch + X-8 in
+  one coordinated session (with wireless car v1.5.0 + app catalog).
+  **R-13/R-15 — 4WD4M rename:** `MODE_NAMES[0]` display → `4WD4M`, `MODE_CMDS[0]`
+  wire token → `4WD4M`; `mapTokenToModeIndex()` keeps `"BT"` as a PERMANENT legacy
+  alias so pre-v1.5.0 cars' `MODE=BT` STATE lines still mirror (compat matrix:
+  INTEGRATION.md §2d X-8). Select guard now checks availability for both spellings.
+  **R-12 — ESP_SER WiFi display:** STATE lines may carry `SSID=<name>` and
+  `AP=<name>@<ip>` keys — parsed into `wifiSsid`/`wifiAp` (state.cpp/h) and shown on
+  the ESP_SER dashboard frame (Wi-Fi: SSID · AP:name@ip), so the owner sees the
+  car-hosted web page's network + broadcast id on the remote at a glance.
+  **R-14 — metadata:** `config.h` gains `FW_NAME`/`FW_VERSION`/`FW_VENDOR`
+  (GENUM SOLUTIONS PVT. LTD.); boot splash now shows `4WD4M REMOTE v1.2.0` +
+  vendor line; vendor notice added to this README.
+  Device gate: flash with car v1.5.0 in the same session → NAV walk = 4WD4M ↔
+  ESP_SER, ESP_SER dashboard shows the car's SSID/AP, splash shows v1.2.0; then
+  the mixed-pair matrix (R12-8) — new remote + old car (v1.4.0) must still mirror
+  via the BT alias.
 - **2026-09-14 — v1.1.7 (unreleased):** R-10 sync with app A-7 — NAV mode preview
   cycles LIVE modes only: car-reported stub modes (`CAP=STUB`) and legacy-unavailable
   tokens are skipped (`previewSkipUnavailable()`, bounded walk), and Select refuses to

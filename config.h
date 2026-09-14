@@ -1,6 +1,17 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+// =====================================================================
+// Genum_REMOTE_ESP32 — hand-held ESP32 remote (Bluetooth SPP master)
+// File: config.h — project-wide constants (pins, timing, identity)
+// Property of GENUM SOLUTIONS PVT. LTD.
+// =====================================================================
+
+// ---- R-14 project identity (single source; boot splash + docs) ----
+#define FW_NAME    "Genum_REMOTE_ESP32"
+#define FW_VERSION "1.2.0"
+#define FW_VENDOR  "GENUM SOLUTIONS PVT. LTD."
+
 #ifndef BT_PAIR_PIN
   #define BT_PAIR_PIN "1234"
 #endif

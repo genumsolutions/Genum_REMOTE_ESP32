@@ -29,9 +29,9 @@
 
 | Item | Value |
 |---|---|
-| Firmware version | **v1.1.7 (unreleased): NAV cycle = live modes only (R-10 sync with app A-7, compile-verified 2026-09-14). v1.1.3–v1.1.6 marked RELEASED 2026-09-14 pending the combined device round (car R3 + app R10/R11)** |
+| Firmware version | **v1.2.0 (compile PASSED 2026-09-14, 86%): 4WD4M wire token + display (X-8, permanent `BT` alias), ESP_SER Wi-Fi/AP display (R-12), metadata + vendor splash (R-14). v1.1.3–v1.1.7 marked RELEASED 2026-09-14 pending the combined device round (car R3 + app R10/R11/R12)** |
 | Role | Bluetooth SPP **master** remote; 2 joysticks + Select/Back + SH1106 OLED |
-| Modes offered | 9 (`MODE_CMDS[]`): BT, ESP_SER, PATH, OBS_US, OBS_IR, MAN, AUTO, ESP_CLI, 2WD1M |
+| Modes offered | 9 (`MODE_CMDS[]`): 4WD4M (ex-BT, alias kept), ESP_SER, PATH, OBS_US, OBS_IR, MAN, AUTO, ESP_CLI, 2WD1M |
 | Primary pairing | 2WD1M car (signed `SPD` + `SERVO`); also drives BT/AUTO-capable cars incl. self-balance |
 | Safe behavior | safe-stop (`SPD0`+`SERVO90`) + queue clear on disconnect / stale telemetry; silent auto-reconnect ×4 then prompt; stale-telemetry UX: `TELEM STALE` warn at 5 s → `TELEM LOST - STOP` + safe-stop at 15 s (once per episode, R-5); warning is sticky — local UI actions cannot overwrite it until recovery/disconnect (v1.1.6) |
 | Persistence | Preferences ns `remote_cfg` (joystick calibration) + `remote` (PID, speed, mode, steer) |

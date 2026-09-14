@@ -67,6 +67,10 @@ const unsigned long ADJUST_INTERVAL_MS = 120UL;
 
 // --------------------------- Status ---------------------------
 char statusMessage[64] = "";
+// R-12: car WiFi truth for the ESP_SER dashboard (STATE keys SSID=/AP= from
+// webserver-mode cars; SSID never includes the password). Empty = unknown.
+char carWifiSsid[36] = "";
+char carWifiAp[36] = "";
 bool comingSoonFlag = false;
 // R-5 follow-up: sticky-status lock. Non-empty while comms owns the status
 // bar with a safety message (TELEM STALE / TELEM LOST - STOP); plain
@@ -85,12 +89,14 @@ volatile uint8_t pendingAddr[6] = {0};
 volatile char pendingName[32] = {0};
 uint8_t targetAddr[6] = {0};
 
-// Modes
+// Modes (R-13/X-6: the drive mode is named by OPERATION — 4WD4M, 4-wheel-drive
+// 4-motors — not by transport; R-15/X-8: the wire token is "4WD4M", with "BT"
+// accepted as a permanent legacy alias in mapTokenToModeIndex).)
 const char *MODE_NAMES[] = {
-  "Bluetooth", "EspWebServer", "PathFollowing", "Obstacle_US",
+  "4WD4M", "EspWebServer", "PathFollowing", "Obstacle_US",
   "ObstacleIR", "Manual", "Autonomous", "EspWebClient", "2WD1M"
 };
-const char *MODE_CMDS[] = { "BT", "ESP_SER", "PATH", "OBS_US", "OBS_IR", "MAN", "AUTO", "ESP_CLI", "2WD1M" };
+const char *MODE_CMDS[] = { "4WD4M", "ESP_SER", "PATH", "OBS_US", "OBS_IR", "MAN", "AUTO", "ESP_CLI", "2WD1M" };
 const int MODE_COUNT = 9;
 int modeIndex = 0;
 int previewModeIndex = -1;
@@ -110,7 +116,7 @@ static bool legacyModeAvailable(int idx) {
   if (idx < 0 || idx >= MODE_COUNT) return false;
   const char *cmd = MODE_CMDS[idx];
   if (!cmd) return false;
-  return strcmp(cmd, "BT") == 0 || strcmp(cmd, "AUTO") == 0 || strcmp(cmd, "2WD1M") == 0;
+  return strcmp(cmd, "4WD4M") == 0 || strcmp(cmd, "AUTO") == 0 || strcmp(cmd, "2WD1M") == 0;
 }
 
 void resetCarStubMap() {
@@ -308,8 +314,9 @@ static int mapTokenToModeIndex(const char *token) {
   for (int i = 0; i < MODE_COUNT; ++i) {
     if (MODE_CMDS[i] && strcasecmp(MODE_CMDS[i], token) == 0) return i;
   }
-  // Accept some synonyms
-  if (strcasecmp(token, "4WD4M") == 0) return 0; // BT
+  // Accept synonyms (X-8: "BT" is the PERMANENT legacy alias for 4WD4M —
+  // pre-v1.5.0 cars emit MODE=BT on their STATE lines; both map to index 0.)
+  if (strcasecmp(token, "BT") == 0) return 0; // legacy 4WD4M alias
   if (strcasecmp(token, "ESP_SER") == 0) {
     for (int i = 0; i < MODE_COUNT; ++i) if (strcmp(MODE_CMDS[i], "ESP_SER") == 0) return i;
   }

@@ -62,27 +62,28 @@
       hardware (no keyboard UI today); do not build until the touch-screen remote
       exists. Full batch context: `Genum_WIRELESS_CAR/TRACKS/INTEGRATION.md` §2c (A-8
       persistence semantics).
-- [ ] **R-12 · ESP_SER dashboard WiFi display (PLAN-ONLY 2026-09-14)** — owner: in
-      ESP_SER mode the remote's dashboard should show the WiFi details + broadcast
-      id + current WiFi connection state. Data channel exists: the car's WS/STATE
-      truth (`ssid`, `ap` = `ESP32_Car_<mac>`, connection state) — the remote needs
-      an ESP_SER dashboard frame rendering `STATE`/`TEL`-carried `SSID=`/`AP=` keys
-      (parser extension in `comms.cpp` STATE handler → `state.cpp` fields →
-      `ui_*.cpp` ESP_SER frame). Pair with the car-side flag: car STATE lines must
-      carry `SSID=`/`AP=` in ESP_SER (verify — WS JSON has them, STATE lines may
-      not yet). Design cross-ref: `Genum_WIRELESS_CAR/TRACKS/INTEGRATION.md` §2d.
-- [ ] **R-13 · Rename "BLUETOOTH" display → "4WD4M" (half of X-6)** —
-      `MODE_NAMES[]` display string only; wire token `BT` stays (D-4). Coordinated
-      with car T-30 + app A-9 in one session so all controllers agree.
-- [ ] **R-14 · Project metadata + vendor notice (half of X-7)** — `config.h` gains
+- [x] **R-12 · ESP_SER dashboard WiFi display** ✅ implemented 2026-09-14 (remote
+      v1.2.0, compile PASSED 86%) — the car's STATE lines now carry `SSID=<name>` and
+      `AP=<name>@<ip>` (car v1.5.0, T-31); comms.cpp parses both keys into
+      `wifiSsid`/`wifiAp` (state.cpp/h); the ESP_SER dashboard frame renders
+      `Wi-Fi: <ssid> · AP:<name>@<ip>` so the car-hosted page's network + broadcast id
+      are visible without the app. Device gate: pair with car v1.5.0 → ESP_SER frame
+      shows the live SSID (or fallback AP) immediately on mode entry.
+- [x] **R-13 · Rename "BLUETOOTH" display → "4WD4M" (half of X-6)** ✅ implemented
+      2026-09-14 (remote v1.2.0) — `MODE_NAMES[0]` → `4WD4M`. Executed together with
+      the full X-8 token rename (R-15) + car T-30/T-32 + app catalog in one session.
+- [x] **R-14 · Project metadata + vendor notice (half of X-7)** ✅ — closed in the
+      evening batch (v1.2.0); detail below in P0b. `config.h` gains
       `FW_NAME`/`FW_VERSION`/`FW_VENDOR` ("GENUM SOLUTIONS PVT. LTD."); header
       blocks on every source file; boot splash shows name + version. Shared
       template with the fleet (X-7).
-- [ ] **R-15 · Wire token rename `BT` → `4WD4M` (X-8)** — PLAN-ONLY; execute with
-      car T-32 + app A-10 in one coordinated session. `MODE_CMDS[0]` → `"4WD4M"`;
-      `mapTokenToModeIndex()` keeps `"BT"` as a permanent legacy alias so old cars'
-      STATE lines still mirror. Compatibility matrix + flash-order rule:
-      `Genum_WIRELESS_CAR/TRACKS/INTEGRATION.md` §2d X-8.
+- [x] **R-15 · Wire token rename `BT` → `4WD4M` (X-8)** ✅ implemented 2026-09-14
+      (remote v1.2.0, compile PASSED 86%) — `MODE_CMDS[0]` → `"4WD4M"`;
+      `mapTokenToModeIndex()` keeps `"BT"` as a PERMANENT legacy alias (receivers
+      accept both, senders emit the new one — INTEGRATION.md §2d X-8 matrix).
+      Device gate: mixed-pair matrix — new remote + old car (v1.4.0): old car ignores
+      the unknown `4WD4M` token (mode unchanged, no crash); new remote + new car:
+      `MODE=4WD4M` mirrors; legacy `MODE=BT` still mirrors via the alias.
 - [ ] **R-7 · Reconnect tuning** — 4 attempts × 2 s window + 800 ms pause ≈ 11 s of
       silence before the retry prompt. Confirm on hardware that the prompt timing feels
       right with the 2WD1M car powered off, and document the observed timing.
@@ -108,16 +109,27 @@
       now returns `!carSaysStub(idx)` with the legacy BT/AUTO/2WD1M table as fallback
       for CAP-less cars and pre-STATE cycles. Compile PASSED (86%, unchanged).
       Device gate: pair with the wireless car v1.4.0+ → mode preview shows COMING SOON
-      for PATH/OBS_US/OBS_IR/MAN/AUTO/ESP_CLI/2WD1M and full status for BT/ESP_SER.
-      App parity (2026-09-14): the app's remote screen now parses the same flag
+      for PATH/OBS_US/OBS_IR/MAN/AUTO/ESP_CLI/2WD1M and full status for BT/ESP_SER.      App parity (2026-09-14): the app's remote screen now parses the same flag
       per token (`carStubMap` + `isTokenComingSoon()` with the same fleet fallback
       semantics) — see `Genum_WIRELESS_CAR/TRACKS/INTEGRATION.md` §2c item A-7.
       Difference from this remote: the app's `cycleMode` walks live tokens only
-      (this remote still cycles all 9 with per-mode gating in preview), and unknown
-      tokens (not in the fallback tables, not reported by the car) gate OFF in the
-      app. Keep the two consumers semantically aligned when the fleet protocol evolves.
-      Note: car `CAP=STUB` was briefly retired in v1.4.0 (iv); reinstated in (v) for
-      exactly this consumer (see car GUIDE §6.7 + CATALOG).
+      (this remote's NAV preview also skips unavailable modes since v1.1.7), and
+      unknown tokens (not in the fallback tables, not reported by the car) gate OFF
+      in the app. Keep the two consumers semantically aligned when the fleet protocol
+      evolves. Note: car `CAP=STUB` was briefly retired in v1.4.0 (iv); reinstated in
+      (v) for exactly this consumer (see car GUIDE §6.7 + CATALOG).
+
+## P0b — evening batch 2026-09-14 (T-27..T-31 fleet set) — DONE, device round pending
+
+> Implemented in the same session as the fleet X-8 rename. Wire token is now
+> `4WD4M` with a permanent `BT` legacy alias (D-4 superseded by owner's X-8 go).
+> Device verification folds into the combined flash round: car R3 (v1.5.0) +
+> remote v1.2.0 + app R12 checklist.
+
+- [x] **R-14 · Project metadata + vendor notice (X-7)** ✅ implemented 2026-09-14
+      (remote v1.2.0) — `config.h` gains `FW_NAME`/`FW_VERSION`/`FW_VENDOR`
+      (GENUM SOLUTIONS PVT. LTD.); boot splash shows name + version + vendor;
+      README gains a vendor notice. Fleet-shared template: INTEGRATION.md §2d X-7.
 
 ## Done
 

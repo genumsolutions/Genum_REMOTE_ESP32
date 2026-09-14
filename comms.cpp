@@ -526,6 +526,17 @@ void parseTelemetryLine(const char *line) {
       } else if (strcmp(k, "CAP") == 0) {
         // key=value shape: CAP=STUB (v chosen above is the value token)
         if (strcasecmp(v, "STUB") == 0) capStub = true;
+      } else if (strcmp(k, "SSID") == 0) {
+        // R-12: webserver-mode cars carry their configured SSID (never the
+        // password) on STATE lines for the ESP_SER dashboard.
+        strncpy(carWifiSsid, v, sizeof(carWifiSsid) - 1);
+        carWifiSsid[sizeof(carWifiSsid) - 1] = '\0';
+        displayNeedsUpdate = true;
+      } else if (strcmp(k, "AP") == 0) {
+        // R-12: AP fallback broadcast id (ESP32_Car_<mac>).
+        strncpy(carWifiAp, v, sizeof(carWifiAp) - 1);
+        carWifiAp[sizeof(carWifiAp) - 1] = '\0';
+        displayNeedsUpdate = true;
       }
     }
 

@@ -142,7 +142,7 @@ void drawModePreview(int previewIdx) {
   const char *cmd = (previewIdx >= 0 && previewIdx < MODE_COUNT) ? MODE_CMDS[previewIdx] : nullptr;
 
   // For preview: show dashboard for BT/AUTO/2WD1M, otherwise show centered title.
-  if (cmd && strcmp(cmd, "BT") == 0) {
+  if (cmd && strcmp(cmd, "4WD4M") == 0) {
     drawBluetoothDashboard();
   } else if (cmd && strcmp(cmd, "AUTO") == 0) {
     drawAutoDashboard(telemetryAngle, pidKp, pidKi, pidKd, lastOut, lastOff);
@@ -201,12 +201,27 @@ void drawDashboard() {
   const char *cmd = (modeIndex >= 0 && modeIndex < MODE_COUNT) ? MODE_CMDS[modeIndex] : nullptr;
 
   // For active dashboard: BT, AUTO and 2WD1M have dedicated dashboards.
-  if (cmd && strcmp(cmd, "BT") == 0) {
+  if (cmd && strcmp(cmd, "4WD4M") == 0) {
     drawBluetoothDashboard();
   } else if (cmd && strcmp(cmd, "AUTO") == 0) {
     drawAutoDashboard(telemetryAngle, pidKp, pidKi, pidKd, lastOut, lastOff);
   } else if (cmd && strcmp(cmd, "2WD1M") == 0) {
     draw2WD1MDashboard();
+  } else if (cmd && strcmp(cmd, "ESP_SER") == 0 && (carWifiSsid[0] || carWifiAp[0])) {
+    // R-12: ESP_SER dashboard shows the car's WiFi truth — configured SSID,
+    // AP fallback broadcast id, and connection state — instead of a bare
+    // centered title (owner request 2026-09-14).
+    u8g2.setFont(FONT_SMALL);
+    char line[64];
+    int ty = bodyY + BODY_TOP_PADDING + 12;
+    snprintf(line, sizeof(line), "SSID: %s", carWifiSsid[0] ? carWifiSsid : "(none)");
+    u8g2.drawStr(bodyX + 6, ty, line);
+    ty += 14;
+    snprintf(line, sizeof(line), "AP: %s", carWifiAp[0] ? carWifiAp : "(not started)");
+    u8g2.drawStr(bodyX + 6, ty, line);
+    ty += 14;
+    snprintf(line, sizeof(line), carWifiSsid[0] ? "WiFi: joined router" : "WiFi: fallback AP");
+    u8g2.drawStr(bodyX + 6, ty, line);
   } else {
     // Render centered title for other non-dashboard modes
     char title[64];

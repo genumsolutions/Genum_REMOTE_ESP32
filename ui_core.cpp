@@ -176,6 +176,21 @@ static void drawGreetingScreen() {
 void initUI() {
   u8g2.begin();
   u8g2.setFont(FONT_SMALL);
+  // R-14 boot splash: project identity from config.h (name + version + vendor).
+  u8g2.clearBuffer();
+  u8g2.setFont(u8g2_font_7x13B_tr);
+  int w = u8g2.getDisplayWidth();
+  const char *l1 = FW_NAME;
+  const char *l3 = FW_VENDOR;
+  u8g2.drawStr((w - u8g2.getStrWidth(l1)) / 2, 24, l1);
+  u8g2.setFont(u8g2_font_6x10_tf);
+  char vline[24];
+  snprintf(vline, sizeof(vline), "v%s", FW_VERSION);
+  u8g2.drawStr((w - u8g2.getStrWidth(vline)) / 2, 40, vline);
+  u8g2.setFont(u8g2_font_5x7_tr);
+  u8g2.drawStr((w - u8g2.getStrWidth(l3)) / 2, 56, l3);
+  u8g2.sendBuffer();
+  delay(1200);
   uiState = UI_GREETING;
   topFieldSelected = TOP_NONE;
   confirmActive = false; confirmChoice = 0; confirmConsumed = false;
