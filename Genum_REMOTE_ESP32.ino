@@ -42,6 +42,20 @@ static inline bool isConnected() {
 #endif
 }
 
+// R-10 sync (app A-7 parity): NAV mode preview cycles LIVE modes only —
+// car-reported stub modes (CAP=STUB) and legacy-unavailable tokens are
+// skipped, matching the app's cycleMode and the car's own gating. The walk
+// is bounded by MODE_COUNT so a pathological all-unavailable map leaves the
+// index unchanged instead of spinning.
+static int previewSkipUnavailable(int fromIdx, int dir) {
+  int idx = fromIdx;
+  for (int step = 0; step < MODE_COUNT; ++step) {
+    idx = (idx + dir + MODE_COUNT) % MODE_COUNT;
+    if (isModeAvailable(idx)) return idx;
+  }
+  return fromIdx;
+}
+
 static void sendDirectionImmediate(Direction d) {
   char cmd[8] = {0};
   switch (d) {
@@ -394,15 +408,23 @@ void loop() {
           } else {
             if (currentTopField == TOP_MODE) {
               if (previewModeIndex != -1) {
-                clearSendQueue();
-                sendModeImmediate(previewModeIndex);
-                modeIndex = previewModeIndex;
-                previewModeIndex = -1;
-                inputMode = INPUT_DRIVE;
-                steerPreviewActive = false;
-                setTopFieldLocal(TOP_NONE);
-                savePersistentState();  // persist last mode for boot restore
-                displayNeedsUpdate = true;
+                if (!isModeAvailable(previewModeIndex)) {
+                  // Belt-and-braces (app selectMode parity): never confirm an
+                  // unavailable mode — no token is sent and NAV stays open on
+                  // the preview so the driver can pick another.
+                  setComingSoon(true);
+                  displayNeedsUpdate = true;
+                } else {
+                  clearSendQueue();
+                  sendModeImmediate(previewModeIndex);
+                  modeIndex = previewModeIndex;
+                  previewModeIndex = -1;
+                  inputMode = INPUT_DRIVE;
+                  steerPreviewActive = false;
+                  setTopFieldLocal(TOP_NONE);
+                  savePersistentState();  // persist last mode for boot restore
+                  displayNeedsUpdate = true;
+                }
               } else {
                 inputMode = INPUT_DRIVE;
                 setTopFieldLocal(TOP_NONE);
@@ -453,7 +475,7 @@ void loop() {
             } else if (navUp) {
               if (currentTopField == TOP_MODE) {
                 if (previewModeIndex == -1) previewModeIndex = modeIndex;
-                previewModeIndex = (previewModeIndex - 1 + MODE_COUNT) % MODE_COUNT;
+                previewModeIndex = previewSkipUnavailable(previewModeIndex, -1);
                 setComingSoon(!isModeAvailable(previewModeIndex));
                 displayNeedsUpdate = true;
               } else if (currentTopField == TOP_STEER) {
@@ -472,7 +494,7 @@ void loop() {
             } else if (navDown) {
               if (currentTopField == TOP_MODE) {
                 if (previewModeIndex == -1) previewModeIndex = modeIndex;
-                previewModeIndex = (previewModeIndex + 1) % MODE_COUNT;
+                previewModeIndex = previewSkipUnavailable(previewModeIndex, +1);
                 setComingSoon(!isModeAvailable(previewModeIndex));
                 displayNeedsUpdate = true;
               } else if (currentTopField == TOP_STEER) {

@@ -29,7 +29,7 @@
 
 | Item | Value |
 |---|---|
-| Firmware version | **v1.1.6 (unreleased): R-10 car-truth stub map + R-5 stale-telemetry UX + sticky warning lock (compile-verified 2026-09-14 (v); device gate = pair with car v1.4.0+)** |
+| Firmware version | **v1.1.7 (unreleased): NAV cycle = live modes only (R-10 sync with app A-7, compile-verified 2026-09-14). v1.1.3–v1.1.6 marked RELEASED 2026-09-14 pending the combined device round (car R3 + app R10/R11)** |
 | Role | Bluetooth SPP **master** remote; 2 joysticks + Select/Back + SH1106 OLED |
 | Modes offered | 9 (`MODE_CMDS[]`): BT, ESP_SER, PATH, OBS_US, OBS_IR, MAN, AUTO, ESP_CLI, 2WD1M |
 | Primary pairing | 2WD1M car (signed `SPD` + `SERVO`); also drives BT/AUTO-capable cars incl. self-balance |

@@ -39,14 +39,19 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 
 ## Changelog
 
-- **2026-09-14 — v1.1.6 (unreleased):** R-5 follow-up — the stale-telemetry warning is
+- **2026-09-14 — v1.1.7 (unreleased):** R-10 sync with app A-7 — NAV mode preview
+  cycles LIVE modes only: car-reported stub modes (`CAP=STUB`) and legacy-unavailable
+  tokens are skipped (`previewSkipUnavailable()`, bounded walk), and Select refuses to
+  confirm an unavailable preview (belt-and-braces; no token sent). With the wireless
+  car v1.4.0 the NAV walk is BT ↔ ESP_SER — identical to the app's mode cycle.
+- **2026-09-14 — v1.1.6 (released):** R-5 follow-up — the stale-telemetry warning is
   now STICKY. `TELEM STALE` / `TELEM LOST - STOP` lock the status bar
   (`setStickyStatus()`); routine local `setStatus()`/`clearStatus()` calls are
   suppressed while the lock is held, so a speed edit, menu navigation, or the telemetry
   status mirror can no longer overwrite the warning mid-episode. The lock releases on
   telemetry recovery (`Telem OK`), disconnect, and re-connect; warn→stop escalation
   still wins (more severe message replaces the lesser one).
-- **2026-09-14 — v1.1.5 (unreleased):** R-5 — stale-telemetry UX. The driver now SEES
+- **2026-09-14 — v1.1.5 (released):** R-5 — stale-telemetry UX. The driver now SEES
   the link degrade before the failsafe: status bar shows `TELEM STALE` at 5 s
   (TELEMETRY_FRESH_MS, car not yet stopped), then `TELEM LOST - STOP` at 15 s when the
   remote safe-stops the car (REQ_STATE + SPD0 + SERVO90) — loss-of-link is now
@@ -55,7 +60,7 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
   (~100×/s) until telemetry returned; it is now edge-triggered (once per stale
   episode, re-armed on recovery/disconnect). The warn text could be overwritten by
   local UI actions — resolved in v1.1.6 (sticky lock).
-- **2026-09-14 — v1.1.4 (unreleased):** R-10 — COMING SOON now reflects CAR TRUTH.
+- **2026-09-14 — v1.1.4 (released):** R-10 — COMING SOON now reflects CAR TRUTH.
   The remote parses `;CAP=STUB` on the car's `STATE;` lines, caches it per mode token
   (`carStubMap`, reset on every fresh connect), and `isModeAvailable()` reads the cached
   flag; until a car reports a token (or for cars without CAP support) the legacy
@@ -66,7 +71,7 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
   BT + ESP_SER available; PATH/OBS_US/OBS_IR/MAN/AUTO/ESP_CLI/2WD1M coming soon — and
   AUTO flips to coming-soon on cars that don't implement it (previously shown as
   available by the hardcoded table).
-- **2026-09-14 — v1.1.3 (unreleased):** Repo + sketch renamed to the canonical
+- **2026-09-14 — v1.1.3 (released):** Repo + sketch renamed to the canonical
   **`Genum_REMOTE_ESP32`** (folder/sketch parity; legacy name
   `Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0` retired — R-1). The
   old Arduino rule "the `.ino` must keep the folder name" still applies, just

@@ -73,6 +73,12 @@
       and note the partition headroom in `CATALOG.md` §6.
 - [ ] **R-9 · Debug serial gates** — wrap `Serial.print` diagnostics behind a `DEBUG`
       flag like the car plan (T-13) so production logs stay clean.
+- [x] **R-10b · Cycle sync with app A-7** ✅ implemented 2026-09-14 (v1.1.7):
+      NAV mode preview now SKIPS car-reported/legacy-unavailable modes
+      (`previewSkipUnavailable()` in the .ino, bounded by MODE_COUNT so an
+      all-unavailable map can't spin), and Select refuses to confirm an unavailable
+      preview. With wireless car v1.4.0 the walk is BT ↔ ESP_SER — matching the app's
+      `cycleMode` exactly. Compile PASSED (86%, +72 B).
 - [x] **R-10 · Stub availability from car truth (pairs with car T-19/W-10)** ✅
       implemented 2026-09-14 (v) — remote v1.1.4. `comms.cpp` STATE handler parses the
       bare `CAP=STUB` flag (both `CAP=STUB` key=value and bare-token shapes) and caches
