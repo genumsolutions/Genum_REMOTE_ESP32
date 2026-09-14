@@ -6,14 +6,15 @@
 
 ## P0 — correctness / docs parity
 
-- [ ] **R-1 · README naming mismatch** — README "Quick Start" says to open
-      `Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0.ino` and that the sketch
-      folder must keep that name, but this folder is `Genum_REMOTE_ESP32.ino`. Fix the
-      README (or rename the sketch deliberately) so a fresh clone builds without
-      confusion. Record the decision in the changelog.
-- [ ] **R-2 · Version + changelog discipline** — README shows v1.1.2 "unreleased" with a
-      2026-08-12 date; either release it (bump + date) or mark it clearly WIP. Add the
-      changelog entry template to future sessions (same style as guide/GUIDE.md log).
+- [x] **R-1 · README naming mismatch** ✅ resolved 2026-09-14 (v1.1.3)
+      DECISION: keep the folder/sketch name **`Genum_REMOTE_ESP32`** (repo canonical
+      name, GitHub parity with the other fleet repos); the legacy
+      `Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0` name is retired.
+      README Quick Start + file-structure tree updated; provenance kept as a comment
+      in the `.ino` first lines. Fresh clones build by opening `Genum_REMOTE_ESP32.ino`.
+- [x] **R-2 · Version + changelog discipline** ✅ resolved 2026-09-14 (v1.1.3)
+      v1.1.2 released (2026-08-12 date stands). Changelog entry template adopted:
+      `**YYYY-MM-DD — vX.Y.Z (released|unreleased):** what + why` — new entries on top.
 
 ## P1 — fleet pairing QA
 

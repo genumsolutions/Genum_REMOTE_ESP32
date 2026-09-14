@@ -1,13 +1,13 @@
-# Remote Controller (2WD1M) — ESP32
+# Genum_REMOTE_ESP32 — ESP32 Remote Controller
 
-ESP32-based Bluetooth (SPP master) remote controller for a **2WD1M** car.
-It was designed for a car with one BO/brushed drive motor + one steering servo;
-when paired with the differential self-balancing car in this workspace, the
-2WD1M mode's signed `SPD<±255>` and `SERVO<0..180>` commands map to
-forward/backward + left/right tank steering. It features two joysticks,
-an SH1106 128x64 I2C OLED (U8g2), mode switching, joystick calibration,
-telemetry parsing, and a small coalescing command queue with safe-stop on
-disconnect or stale telemetry.
+ESP32-based Bluetooth (SPP master) remote controller for the GENUM car fleet
+(2WD1M, self-balancing, and the wireless car). It was designed for a car with
+one BO/brushed drive motor + one steering servo; when paired with the
+differential self-balancing car in this workspace, the 2WD1M mode's signed
+`SPD<±255>` and `SERVO<0..180>` commands map to forward/backward + left/right
+tank steering. It features two joysticks, an SH1106 128x64 I2C OLED (U8g2),
+mode switching, joystick calibration, telemetry parsing, and a small
+coalescing command queue with safe-stop on disconnect or stale telemetry.
 
 ## Requirements (metadata)
 
@@ -39,7 +39,14 @@ disconnect or stale telemetry.
 
 ## Changelog
 
-- **2026-08-12 — v1.1.2 (unreleased):** Speed/steer no longer change live while
+- **2026-09-14 — v1.1.3 (unreleased):** Repo + sketch renamed to the canonical
+  **`Genum_REMOTE_ESP32`** (folder/sketch parity; legacy name
+  `Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0` retired — R-1). The
+  old Arduino rule "the `.ino` must keep the folder name" still applies, just
+  with the new name. Head-only change: the first line of the `.ino` keeps the
+  legacy name as a provenance comment. No firmware behavior change.
+  (Repo home: `github.com/genumsolutions/Genum_REMOTE_ESP32`.)
+- **2026-08-12 — v1.1.2 (released):** Speed/steer no longer change live while
   driving. Removed `updateSpeedFromJoystick2()` and its deferred-save block:
   the right joystick only edits the highlighted top-bar field in NAV mode
   (Select to enter/confirm). Fixes the right stick changing speed "any time"
@@ -63,8 +70,11 @@ Prerequisites:
 - Library: **U8g2** (SH1106 OLED). `BluetoothSerial` and `Preferences` ship with the ESP32 core.
 
 Build:
-1. Open `Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0.ino` in the IDE
-   (the sketch folder and `.ino` must keep this exact name).
+1. Open `Genum_REMOTE_ESP32.ino` in the IDE — **the sketch folder and the
+   `.ino` must both be named `Genum_REMOTE_ESP32`** (the Arduino IDE requires
+   folder/sketch name parity, and this repo is the canonical home; the legacy
+   `Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0` name is retired —
+   see the 2026-09-14 changelog entry for the rename decision).
 2. Verify pin assignments in `config.h` match your wiring.
 3. Compile and upload to the ESP32.
 
@@ -119,8 +129,8 @@ First boot:
 ## File Structure
 
 ```
-Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0/
-├── Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0.ino  main loop, input handling, state machine glue
+Genum_REMOTE_ESP32/
+├── Genum_REMOTE_ESP32.ino      main loop, input handling, state machine glue
 ├── config.h                    single source of truth: pins, timing, ranges, queue sizes
 ├── state.h / state.cpp         shared runtime globals, persistence, applyRemoteState()
 ├── hardware.h / hardware.cpp   ADC reads, joystick calibration/smoothing, buttons
@@ -131,6 +141,7 @@ Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0/
 ├── ui_misc.cpp                 dashboard dispatcher, bottom status bar, mode preview
 ├── ui_bluetooth.cpp            Bluetooth-mode dashboard
 ├── ui_autonomous.cpp           Auto-mode dashboard (PID/angle/OUT/OFF + calibration view)
+├── TRACKS/                     tracking docs (INDEX/GUIDE/CATALOG/FAILSAFE/TODO)
 └── ui.md                       screen storyboard reference
 ```
 

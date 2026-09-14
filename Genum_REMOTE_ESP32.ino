@@ -1,4 +1,5 @@
-// Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0.ino
+// Genum_REMOTE_ESP32.ino
+// (renamed 2026-09-14 from the legacy sketch name — see README changelog v1.1.3)
 // ESP32 remote (Bluetooth SPP master) for the 2WD1M car (one BO motor + servo steering).
 //
 // Requirements / feature list:
