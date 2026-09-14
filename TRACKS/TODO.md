@@ -82,6 +82,13 @@
       for CAP-less cars and pre-STATE cycles. Compile PASSED (86%, unchanged).
       Device gate: pair with the wireless car v1.4.0+ → mode preview shows COMING SOON
       for PATH/OBS_US/OBS_IR/MAN/AUTO/ESP_CLI/2WD1M and full status for BT/ESP_SER.
+      App parity (2026-09-14): the app's remote screen now parses the same flag
+      per token (`carStubMap` + `isTokenComingSoon()` with the same fleet fallback
+      semantics) — see `Genum_WIRELESS_CAR/TRACKS/INTEGRATION.md` §2c item A-7.
+      Difference from this remote: the app's `cycleMode` walks live tokens only
+      (this remote still cycles all 9 with per-mode gating in preview), and unknown
+      tokens (not in the fallback tables, not reported by the car) gate OFF in the
+      app. Keep the two consumers semantically aligned when the fleet protocol evolves.
       Note: car `CAP=STUB` was briefly retired in v1.4.0 (iv); reinstated in (v) for
       exactly this consumer (see car GUIDE §6.7 + CATALOG).
 
