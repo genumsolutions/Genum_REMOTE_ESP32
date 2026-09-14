@@ -90,6 +90,50 @@ const int MODE_COUNT = 9;
 int modeIndex = 0;
 int previewModeIndex = -1;
 
+// --------------------------- R-10: car-truth stub map ---------------------------
+// The paired car announces stub modes on its STATE lines (;CAP=STUB — registry
+// sourced). Until a car reports a given token, the remote keeps its legacy
+// fallback (BT/AUTO/2WD1M treated available) so old cars and the pre-connect
+// UI behave exactly as before. Reset on every fresh connect.
+static bool s_carStubMap[9] = {};
+static bool s_carStubMapValid[9] = {};
+bool carStubMap[9] = {};
+bool carStubMapValid[9] = {};
+
+// Legacy hard-coded availability (pre-R-10 isModeAvailable()): BT, AUTO, 2WD1M.
+static bool legacyModeAvailable(int idx) {
+  if (idx < 0 || idx >= MODE_COUNT) return false;
+  const char *cmd = MODE_CMDS[idx];
+  if (!cmd) return false;
+  return strcmp(cmd, "BT") == 0 || strcmp(cmd, "AUTO") == 0 || strcmp(cmd, "2WD1M") == 0;
+}
+
+void resetCarStubMap() {
+  for (int i = 0; i < MODE_COUNT; ++i) {
+    carStubMap[i] = false;
+    carStubMapValid[i] = false;
+  }
+  displayNeedsUpdate = true;
+}
+
+void setCarStub(const char *modeToken, bool isStub) {
+  if (!modeToken || !modeToken[0]) return;
+  for (int i = 0; i < MODE_COUNT; ++i) {
+    if (MODE_CMDS[i] && strcasecmp(MODE_CMDS[i], modeToken) == 0) {
+      carStubMap[i] = isStub;
+      carStubMapValid[i] = true;
+      displayNeedsUpdate = true;
+      return;
+    }
+  }
+}
+
+bool carSaysStub(int idx) {
+  if (idx < 0 || idx >= MODE_COUNT) return true; // out of range = treat unavailable
+  if (carStubMapValid[idx]) return carStubMap[idx];
+  return !legacyModeAvailable(idx); // no car truth yet -> legacy fallback
+}
+
 // Send queue flush cadence (queue storage lives in comms.cpp)
 unsigned long lastQueuedSendTime = 0;
 
@@ -126,6 +170,8 @@ void setComingSoon(bool v) {
   comingSoonFlag = v;
   displayNeedsUpdate = true;
 }
+
+// Definitions live with the mode arrays (R-10 car-truth stub map).
 
 bool isTelemetryFresh() {
   unsigned long now = millis();

@@ -17,13 +17,19 @@
 > tokens, `STATE;` sync, fast mode switching — GUIDE §2 row updated). Car-side R1
 > defects (W-8..W-13) were rectified in the car's **P1c batch (v1.3.1-P1c,
 > compile-verified; R2 device round pending)** — including T-19, which puts
-> `CAP=STUB` on the car's `STATE;` lines. **Remote firmware follow-up now unblocked:
-> R-10** (parse + cache CAP=STUB → `isModeAvailable()` from car truth). No remote code
-> changed on 2026-09-14; R1 evidence in `Genum_WIRELESS_CAR/TRACKS/DEVICE-TESTS.md`.
+> `CAP=STUB` on the car's `STATE;` lines.
+>
+> ✅ **2026-09-14 (v) — R-10 IMPLEMENTED (remote v1.1.4, compile PASSED 86%):** the
+> remote now parses `;CAP=STUB` off the car's STATE lines, caches it per token
+> (reset on fresh connect), and `isModeAvailable()` reflects car truth with the
+> legacy BT/AUTO/2WD1M table as fallback. Device gate: pair with the wireless car
+> v1.4.0+ (its `CAP=STUB` was reinstated in (v) for exactly this consumer) → COMING
+> SOON must match the car's own OLED for all 9 tokens. R1 evidence in
+> `Genum_WIRELESS_CAR/TRACKS/DEVICE-TESTS.md`.
 
 | Item | Value |
 |---|---|
-| Firmware version | **v1.1.2** (unreleased, per README changelog) |
+| Firmware version | **v1.1.4 (unreleased): R-10 car-truth stub map (compile-verified 2026-09-14 (v); device gate = pair with car v1.4.0+)** |
 | Role | Bluetooth SPP **master** remote; 2 joysticks + Select/Back + SH1106 OLED |
 | Modes offered | 9 (`MODE_CMDS[]`): BT, ESP_SER, PATH, OBS_US, OBS_IR, MAN, AUTO, ESP_CLI, 2WD1M |
 | Primary pairing | 2WD1M car (signed `SPD` + `SERVO`); also drives BT/AUTO-capable cars incl. self-balance |

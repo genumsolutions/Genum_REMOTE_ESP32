@@ -99,6 +99,16 @@ extern const int MODE_COUNT;
 extern int modeIndex;
 extern int previewModeIndex;
 
+// R-10: per-car stub truth from the paired car's STATE;...;CAP=STUB lines.
+// Indexed by MODE_CMDS[] index. Until the car reports (or for cars with no
+// CAP support), entries fall back to the remote's legacy availability table
+// (BT/AUTO/2WD1M available). Reset to defaults whenever a new connect starts.
+extern bool carStubMap[9];
+extern bool carStubMapValid[9];
+void resetCarStubMap();
+void setCarStub(const char *modeToken, bool isStub);
+bool carSaysStub(int idx);
+
 // Send queue timing (queue storage itself lives in comms.cpp)
 extern unsigned long lastQueuedSendTime;
 

@@ -372,13 +372,12 @@ void sendModeByIndex(int idx) {
 }
 
 bool isModeAvailable(int idx) {
-  if (idx < 0 || idx >= MODE_COUNT) return false;
-  const char *cmd = MODE_CMDS[idx];
-  if (!cmd) return false;
-  if (strcmp(cmd, "BT") == 0) return true;
-  if (strcmp(cmd, "AUTO") == 0) return true;
-  if (strcmp(cmd, "2WD1M") == 0) return true;
-  return false;
+  // R-10: COMING SOON now reflects CAR TRUTH — the paired car announces its
+  // stub modes on every STATE line (;CAP=STUB, registry-sourced). Until the
+  // car reports a token (or for cars without CAP support), the remote keeps
+  // its legacy availability table (BT/AUTO/2WD1M) so nothing regresses for
+  // older cars. The map resets on every fresh connect.
+  return !carSaysStub(idx);
 }
 
 int clampInt(int v, int lo, int hi) {

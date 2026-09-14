@@ -137,6 +137,10 @@ bool tryConnectAddr(const uint8_t addr[6]) {
 #if defined(ARDUINO_ARCH_ESP32)
   if (!btAvailable) return false;
   if (SerialBT.connected()) return true; // already connected (idempotent)
+  // R-10: stale stub truth belongs to the PREVIOUS car/session — wipe it so
+  // the new paired car's first STATE cycle rebuilds the map from its own CAP
+  // flags (with the legacy fallback covering the gap until then).
+  resetCarStubMap();
   uint8_t a[6]; memcpy(a, addr, 6);
   // Standard SPP master connect. The security level MUST match the car's
   // ESP_SPP_SEC_NONE server: the library's default (AUTHENTICATE|ENCRYPT) forces
@@ -487,8 +491,18 @@ void parseTelemetryLine(const char *line) {
     int spd = -1;
     int trim = INT32_MIN;
     char statusTok[128] = "";
+    // R-10: CAP=STUB flag has no '=value' — it is a bare token; collect it.
+    bool capStub = false;
 
     while ((tok = strtok_r(nullptr, ";", &saveptr)) != nullptr) {
+      // R-10: bare flag token (no key=value) — CAP=STUB arrives as just "CAP"
+      // after the '=' split fails on older firmware shapes; match both forms.
+      if (strcasecmp(tok, "CAP=STUB") == 0 || strcasecmp(tok, "CAP:STUB") == 0 ||
+          strcasecmp(tok, "CAP STUB") == 0 || strcasecmp(tok, "CAP") == 0 ||
+          strcasecmp(tok, "STUB") == 0) {
+        capStub = true;
+        continue;
+      }
       char *eq = strchr(tok, '=');
       if (!eq) eq = strchr(tok, ':');
       if (!eq) continue;
@@ -509,7 +523,17 @@ void parseTelemetryLine(const char *line) {
       } else if (strcmp(k, "STATUS") == 0) {
         strncpy(statusTok, v, sizeof(statusTok) - 1);
         statusTok[sizeof(statusTok) - 1] = '\0';
+      } else if (strcmp(k, "CAP") == 0) {
+        // key=value shape: CAP=STUB (v chosen above is the value token)
+        if (strcasecmp(v, "STUB") == 0) capStub = true;
       }
+    }
+
+    // R-10: cache the car's stub truth. The flag on a STATE line describes the
+    // MODE announced on that same line (car-side registry isStub). Cars that
+    // never send CAP leave carSaysStub() on its legacy fallback.
+    if (modeTok[0]) {
+      setCarStub(modeTok, capStub);
     }
 
     applyRemoteState(modeTok[0] ? modeTok : nullptr, spd, (trim != INT32_MIN) ? &trim : nullptr, statusTok[0] ? statusTok : nullptr);

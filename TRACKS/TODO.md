@@ -52,16 +52,17 @@
       and note the partition headroom in `CATALOG.md` §6.
 - [ ] **R-9 · Debug serial gates** — wrap `Serial.print` diagnostics behind a `DEBUG`
       flag like the car plan (T-13) so production logs stay clean.
-- [ ] **R-10 · Stub availability from car truth (pairs with car T-19/W-10)** — replace
-      the hardcoded `isModeAvailable()` (ui_core.cpp: BT/AUTO/2WD1M) with the paired
-      car's `CAP=STUB` flag on its `STATE;` lines (cache per car, refreshed each STATE
-      cycle). COMING SOON then reflects what the car actually implements — matters as
-      the wireless car ships real PATH/OBS/AUTO handlers (car R1 finding W-8/W-10,
-      2026-09-14).
-      ✅ **UNBLOCKED 2026-09-14 (iii):** car T-19 is IMPLEMENTED — the wireless car
-      (v1.3.1-P1c) now emits `STATE;…;CAP=STUB` for PATH/OBS_US/OBS_IR/AUTO and
-      `"stub":true` in WS JSON. R-10 is now the remaining half: parse + cache the
-      flag here and drive `isModeAvailable()` from it.
+- [x] **R-10 · Stub availability from car truth (pairs with car T-19/W-10)** ✅
+      implemented 2026-09-14 (v) — remote v1.1.4. `comms.cpp` STATE handler parses the
+      bare `CAP=STUB` flag (both `CAP=STUB` key=value and bare-token shapes) and caches
+      it per mode token via `setCarStub()`; `carStubMap`/`carStubMapValid` (state.cpp)
+      reset on every fresh connect (`tryConnectAddr`); `isModeAvailable()` (ui_core.cpp)
+      now returns `!carSaysStub(idx)` with the legacy BT/AUTO/2WD1M table as fallback
+      for CAP-less cars and pre-STATE cycles. Compile PASSED (86%, unchanged).
+      Device gate: pair with the wireless car v1.4.0+ → mode preview shows COMING SOON
+      for PATH/OBS_US/OBS_IR/MAN/AUTO/ESP_CLI/2WD1M and full status for BT/ESP_SER.
+      Note: car `CAP=STUB` was briefly retired in v1.4.0 (iv); reinstated in (v) for
+      exactly this consumer (see car GUIDE §6.7 + CATALOG).
 
 ## Done
 

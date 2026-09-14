@@ -39,6 +39,17 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 
 ## Changelog
 
+- **2026-09-14 — v1.1.4 (unreleased):** R-10 — COMING SOON now reflects CAR TRUTH.
+  The remote parses `;CAP=STUB` on the car's `STATE;` lines, caches it per mode token
+  (`carStubMap`, reset on every fresh connect), and `isModeAvailable()` reads the cached
+  flag; until a car reports a token (or for cars without CAP support) the legacy
+  availability table (BT/AUTO/2WD1M) still applies, so older cars behave exactly as
+  before. Pairs with the wireless car v1.4.0 (v): `CAP=STUB` reinstated on its STATE
+  lines (registry-sourced, same flag as its WS JSON `"stub":true`). With the wireless
+  car v1.4.0 the remote now shows COMING SOON for ESP_SER-deck-claimed modes correctly:
+  BT + ESP_SER available; PATH/OBS_US/OBS_IR/MAN/AUTO/ESP_CLI/2WD1M coming soon — and
+  AUTO flips to coming-soon on cars that don't implement it (previously shown as
+  available by the hardcoded table).
 - **2026-09-14 — v1.1.3 (unreleased):** Repo + sketch renamed to the canonical
   **`Genum_REMOTE_ESP32`** (folder/sketch parity; legacy name
   `Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0` retired — R-1). The
