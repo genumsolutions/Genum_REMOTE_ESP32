@@ -61,5 +61,30 @@ Timing: `DRIVE_RESEND_MS` 30, `QUEUE_INTERVAL_MS` 50, `TELEMETRY_FRESH_MS` 5000,
 |---|---|
 | Board / core | `esp32:esp32:esp32`, Arduino core 3.3.11 |
 | Libraries | U8g2; BluetoothSerial + Preferences (core) |
-| Last build | 1,133,320 B flash (86%) / 47,060 B RAM (14%) |
+| Last build | **1,136,688 B flash (86%) / 47,196 B RAM (14%)** — v1.2.0 + R-9 (2026-09-14); R-9 level-2 log strings compile OUT (−1,224 B vs 1,137,912 B) |
 | Command | `arduino-cli compile --fqbn esp32:esp32:esp32`; owner flashes via Arduino IDE (guide F-19) |
+
+### 6.1 R-8 · Flash headroom analysis (2026-09-14)
+
+**Current:** 1,136,688 B of 1,310,720 B = **86.7% → ~13% headroom (174 kB)**, bound by the
+default 1.3 MB no-OTA partition. U8g2 + BluetoothSerial are the fixed majority; there is
+no OTA slot that can be repurposed.
+
+**Cost of the R-9 offsets already realized:** −1,224 B flash (level-2 strings now `#if`'d).
+
+**Drop candidates (analyzed, NOT applied — need owner go-ahead):**
+- `static DiscoveredDevice discovered[MAX_DISC_DEV]` (`ui_connect.cpp:8`) = 20 × 40 B =
+  **800 B static RAM** (RAM, not flash — frees headroom for future buffers). `MAX_DISC_DEV
+  14` ≈ −240 B RAM; do not touch `DISC_INQUIRY_LEN` (R-7 tuning contract).
+- String tables `MODE_NAMES`/`MODE_CMDS` (`state.cpp:95-99`, ~130 B) + status whitelist
+  (`state.cpp:410-412`, ~110 B) press into PROGMEM — small win, not worth the diff alone.
+- Hot-path drives/every-char debug prints — **already gated by R-9** (level 1 ships clean).
+
+**Escalation lever:** the car's `huge_app` partition (3 MB no-OTA) frees ~2 MB on this
+remote too if a real feature needs it (e.g. R-11 provisioning UI). Decision gate: migrate
+the remote to `huge_app` when a planned feature would push past ~90%.
+
+| Item | Value |
+|---|---|
+| R-9 gate | `FW_LOG_LEVEL` in `config.h` (default 1); set 2 to compile verbose diagnostics back in |
+| VR-1 | re-read after any firmware change — reconcile size in this table + `README.md` + `INDEX.md` |

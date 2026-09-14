@@ -12,6 +12,20 @@
 #define FW_VERSION "1.2.0"
 #define FW_VENDOR  "GENUM SOLUTIONS PVT. LTD."
 
+// ---- R-9 serial log gates (fleet parity with Genum_WIRELESS_CAR T-15) ----
+// FW_LOG_LEVEL 1: always-on warnings/errors only. Set to 2 to also compile in
+// the verbose debug lines (level-2 calls are #if'd OUT, so at level 1 their
+// strings never link — saves flash). Default 1 = shipping baseline.
+#ifndef FW_LOG_LEVEL
+  #define FW_LOG_LEVEL 1
+#endif
+#if FW_LOG_LEVEL >= 2
+  #define FW_LOG_VERBOSE(...) Serial.printf(__VA_ARGS__)
+#else
+  #define FW_LOG_VERBOSE(...) ((void)0)
+#endif
+#define FW_LOG(...) Serial.printf(__VA_ARGS__)
+
 #ifndef BT_PAIR_PIN
   #define BT_PAIR_PIN "1234"
 #endif

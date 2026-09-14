@@ -54,7 +54,7 @@ void initHardware() {
 
   // Validate loaded calibration; if invalid, perform a full calibration
   if (joyCenterX < 0 || joyCenterY < 0 || joyCenterX < ADC_MIN_VAL || joyCenterX > ADC_MAX_VAL || joyCenterY < ADC_MIN_VAL || joyCenterY > ADC_MAX_VAL) {
-    Serial.println("Calibrating joystick center (first-time). Keep joystick at rest...");
+    FW_LOG_VERBOSE("Calibrating joystick center (first-time). Keep joystick at rest...\n");
     calibrateJoystick();
     saveCalibration();
   } else {
@@ -66,7 +66,7 @@ void initHardware() {
   loadCalibration2();
 
   if (joy2CenterX < 0 || joy2CenterY < 0 || joy2CenterX < ADC_MIN_VAL || joy2CenterX > ADC_MAX_VAL || joy2CenterY < ADC_MIN_VAL || joy2CenterY > ADC_MAX_VAL) {
-    Serial.println("Calibrating joystick2 center (first-time). Keep joystick2 at rest...");
+    FW_LOG_VERBOSE("Calibrating joystick2 center (first-time). Keep joystick2 at rest...\n");
     calibrateJoystick2();
     saveCalibration2();
   } else {
@@ -131,7 +131,7 @@ void calibrateJoystick() {
     joyCenterY = (int)(sumY / CAL_SAMPLES);
   }
 
-  Serial.printf("Joystick calibrated: centerX=%d centerY=%d\n", joyCenterX, joyCenterY);
+  FW_LOG_VERBOSE("Joystick calibrated: centerX=%d centerY=%d\n", joyCenterX, joyCenterY);
 }
 
 void saveCalibration() {
@@ -140,7 +140,7 @@ void saveCalibration() {
   prefs.putInt(PREF_JOYX, joyCenterX);
   prefs.putInt(PREF_JOYY, joyCenterY);
   prefs.end();
-  Serial.println("Calibration saved to Preferences.");
+  FW_LOG_VERBOSE("Calibration saved to Preferences.\n");
 #else
   (void)PREF_NAMESPACE; (void)PREF_JOYX; (void)PREF_JOYY;
 #endif
@@ -155,9 +155,9 @@ void loadCalibration() {
   if (storedX >= 0 && storedY >= 0) {
     joyCenterX = storedX;
     joyCenterY = storedY;
-    Serial.printf("Loaded calibration: centerX=%d centerY=%d\n", joyCenterX, joyCenterY);
+    FW_LOG_VERBOSE("Loaded calibration: centerX=%d centerY=%d\n", joyCenterX, joyCenterY);
   } else {
-    Serial.println("No stored calibration found.");
+    FW_LOG_VERBOSE("No stored calibration found.\n");
   }
 #else
   (void)PREF_NAMESPACE; (void)PREF_JOYX; (void)PREF_JOYY;
@@ -180,10 +180,10 @@ void startupAutoCorrectCalibration() {
     joyCenterX = avgX;
     joyCenterY = avgY;
     saveCalibration();
-    Serial.printf("Startup auto-correct applied: centerX=%d centerY=%d\n", joyCenterX, joyCenterY);
+    FW_LOG_VERBOSE("Startup auto-correct applied: centerX=%d centerY=%d\n", joyCenterX, joyCenterY);
     setStatus("Calib auto-correct");
   } else {
-    Serial.println("Startup calibration within threshold; no change.");
+    FW_LOG_VERBOSE("Startup calibration within threshold; no change.\n");
   }
 }
 
@@ -216,7 +216,7 @@ void calibrateJoystick2() {
     joy2CenterY = (int)(sumY / CAL_SAMPLES2);
   }
 
-  Serial.printf("Joystick2 calibrated: centerX=%d centerY=%d\n", joy2CenterX, joy2CenterY);
+  FW_LOG_VERBOSE("Joystick2 calibrated: centerX=%d centerY=%d\n", joy2CenterX, joy2CenterY);
 }
 
 void saveCalibration2() {
@@ -225,7 +225,7 @@ void saveCalibration2() {
   prefs.putInt(PREF_JOY2X, joy2CenterX);
   prefs.putInt(PREF_JOY2Y, joy2CenterY);
   prefs.end();
-  Serial.println("Joystick2 calibration saved to Preferences.");
+  FW_LOG_VERBOSE("Joystick2 calibration saved to Preferences.\n");
 #else
   (void)PREF_NAMESPACE; (void)PREF_JOY2X; (void)PREF_JOY2Y;
 #endif
@@ -240,9 +240,9 @@ void loadCalibration2() {
   if (storedX >= 0 && storedY >= 0) {
     joy2CenterX = storedX;
     joy2CenterY = storedY;
-    Serial.printf("Loaded joystick2 calibration: centerX=%d centerY=%d\n", joy2CenterX, joy2CenterY);
+    FW_LOG_VERBOSE("Loaded joystick2 calibration: centerX=%d centerY=%d\n", joy2CenterX, joy2CenterY);
   } else {
-    Serial.println("No stored joystick2 calibration found.");
+    FW_LOG_VERBOSE("No stored joystick2 calibration found.\n");
   }
 #else
   (void)PREF_NAMESPACE; (void)PREF_JOY2X; (void)PREF_JOY2Y;
@@ -265,10 +265,10 @@ void startupAutoCorrectCalibration2() {
     joy2CenterX = avgX;
     joy2CenterY = avgY;
     saveCalibration2();
-    Serial.printf("Startup auto-correct applied (joy2): centerX=%d centerY=%d\n", joy2CenterX, joy2CenterY);
+    FW_LOG_VERBOSE("Startup auto-correct applied (joy2): centerX=%d centerY=%d\n", joy2CenterX, joy2CenterY);
     setStatus("Calib2 auto-correct");
   } else {
-    Serial.println("Startup joystick2 calibration within threshold; no change.");
+    FW_LOG_VERBOSE("Startup joystick2 calibration within threshold; no change.\n");
   }
 }
 #endif // JOY2_X_PIN

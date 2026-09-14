@@ -417,7 +417,7 @@ void processDriveForCurrentMode() {
   // Debug trace (only when a value changed - keeps the hot path fast)
   static int lastDbgSpd = INT32_MIN, lastDbgServo = INT32_MIN;
   if (spdRaw != lastDbgSpd || servoVal != lastDbgServo) {
-    Serial.printf("[DRIVE] SPD=%d SERVO=%d\n", spdRaw, servoVal);
+    FW_LOG_VERBOSE("[DRIVE] SPD=%d SERVO=%d\n", spdRaw, servoVal);
     lastDbgSpd = spdRaw;
     lastDbgServo = servoVal;
   }
@@ -638,7 +638,7 @@ void processIncomingBT() {
     // speed/steer/mode (null-safe: no device selected yet -> no per-car keys).
     setPairedCarMac(uiGetLastTarget());
     restoreCarMemory();
-    Serial.println("[COMMS] Connected - waiting for STATE from car");
+    FW_LOG_VERBOSE("[COMMS] Connected - waiting for STATE from car");
   }
   if (!connectedNow && lastConnected) {
     stateReceivedSinceConnect = false;
@@ -674,8 +674,8 @@ void processIncomingBT() {
   }
 
   if (connectedNow && !stateReceivedSinceConnect && stateRequestDeadline != 0 && millis() > stateRequestDeadline) {
-    Serial.println("[COMMS] No STATE received - requesting state from car");
-    sendBTLineImmediate("REQ_STATE");
+FW_LOG_VERBOSE("[COMMS] No STATE received - requesting state from car");
+  sendBTLineImmediate("REQ_STATE");
     stateRequestDeadline = millis() + (BT_READ_TIMEOUT_MS * 4);
   }
 
@@ -700,7 +700,7 @@ void processIncomingBT() {
     staleStopFired = false;
     clearStickyStatus(); // release before writing the all-clear
     setStatus("Telem OK");
-    Serial.println("[COMMS] Telemetry restored");
+    FW_LOG_VERBOSE("[COMMS] Telemetry restored");
   }
 
   // Stop phase (TELEMETRY_FRESH_MS * 3 = 15 s): request state and safe-stop —
@@ -740,5 +740,5 @@ void safeStopAndClearQueue() {
   sendBTLineImmediate("SPD0");
   sendBTLineImmediate("SERVO90");
   lastSpdSendTime = millis();
-  Serial.println("[COMMS] Safe stop sent (SPD0, SERVO90) and queue cleared");
+  FW_LOG_VERBOSE("[COMMS] Safe stop sent (SPD0, SERVO90) and queue cleared");
 }

@@ -99,11 +99,20 @@
 
 ## P3 — hygiene
 
-- [ ] **R-8 · Flash headroom** — 86% flash with one mode set to grow (more cars/modes).
-      Before adding features, list what can be dropped (discovery names? UI strings?)
-      and note the partition headroom in `CATALOG.md` §6.
-- [ ] **R-9 · Debug serial gates** — wrap `Serial.print` diagnostics behind a `DEBUG`
-      flag like the car plan (T-13) so production logs stay clean.
+- [x] **R-8 · Flash headroom** ✅ analyzed 2026-09-14 — full report in `CATALOG.md`
+      §6.1: 1,136,688 B / 1,310,720 B = **86.7% (~174 kB / 13% headroom)**, bound by the
+      default 1.3 MB no-OTA partition (U8g2 + BluetoothSerial = fixed majority; no OTA
+      slot to repurpose). R-9 already realized −1,224 B. Drop candidates id'd (NOT
+      applied): `discovered[MAX_DISC_DEV]` 800 B static RAM (14 devices ≈ −240 B RAM;
+      `DISC_INQUIRY_LEN` untouched per R-7), PROGMEM for the small state.cpp string
+      tables (~240 B) not worth it alone. Escalation lever: `huge_app` partition (like
+      the car) when a planned feature would pass ~90%.
+- [x] **R-9 · Debug serial gates** ✅ implemented 2026-09-14 (v1.2.0) — `config.h` gains
+      `FW_LOG_LEVEL` (default 1) + `FW_LOG(...)` + `FW_LOG_VERBOSE(...)` (level-2
+      `#if`-compiled-out). 30 Serial calls swept: calibration logs (hardware.cpp ×14),
+      boot banner, drive trace + connect/disconnect/recovery notices → verbose; pairing
+      passkey/OK, `SerialBT.begin` fail, queue-full, NACK, disconnect/stale warnings
+      stay always-on. Compile: **1,136,688 B (86%), RAM 47,196 B (14%)** (−1,224 B).
 - [x] **R-10b · Cycle sync with app A-7** ✅ implemented 2026-09-14 (v1.1.7):
       NAV mode preview now SKIPS car-reported/legacy-unavailable modes
       (`previewSkipUnavailable()` in the .ino, bounded by MODE_COUNT so an

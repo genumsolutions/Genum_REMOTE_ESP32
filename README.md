@@ -34,11 +34,19 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 | Board       | ESP32 Dev Module (`esp32:esp32:esp32`, Arduino core 3.3.11)|
 | Language    | Arduino C++ (sketch + `.h`/`.cpp` modules)                 |
 | Libraries   | U8g2 (SH1106 OLED); BluetoothSerial + Preferences (ESP32 core) |
-| Last build  | 1,137,912 B flash (86%), 47,196 B RAM (14%) — compiles clean |
+| Last build  | 1,136,688 B flash (86%), 47,196 B RAM (14%) — compiles clean |
 | Build tool  | `arduino-cli compile --fqbn esp32:esp32:esp32`             |
 
 ## Changelog
 
+- **2026-09-14 — R-9/R-8 (rolled into v1.2.0):** `config.h` gains `FW_LOG_LEVEL`
+  (default 1) + `FW_LOG(...)` (always-on warnings/errors) and `FW_LOG_VERBOSE(...)`
+  (level-2, `#if`-compiled-out so the strings never link). 30 Serial calls swept
+  (`hardware.cpp` calibration logs, `comms.cpp` drive trace + connect/recovery
+  notices, `.ino` boot banner → verbose; pairing passkey/OK, `SerialBT.begin` fail,
+  queue-full, NACK, disconnect/stale warnings stay always-on). Recompiles at
+  **1,136,688 B flash (86%)** (−1,224 B); full headroom analysis in
+  `TRACKS/CATALOG.md` §6.1 (R-8).
 - **2026-09-14 — v1.2.0 (unreleased, compile PASSED 86%):** R-4 **NACK feedback** and
   R-6 **per-car persistent memory** folded into the v1.2.0 batch.
   **R-4 — "Not supported by car":** `parseTelemetryLine()` recognizes the fleet

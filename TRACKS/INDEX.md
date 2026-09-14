@@ -35,7 +35,8 @@
 | Primary pairing | 2WD1M car (signed `SPD` + `SERVO`); also drives BT/AUTO-capable cars incl. self-balance |
 | Safe behavior | safe-stop (`SPD0`+`SERVO90`) + queue clear on disconnect / stale telemetry; silent auto-reconnect ×4 then prompt; stale-telemetry UX: `TELEM STALE` warn at 5 s → `TELEM LOST - STOP` + safe-stop at 15 s (once per episode, R-5); warning is sticky — local UI actions cannot overwrite it until recovery/disconnect (v1.1.6) |
 | Persistence | Preferences ns `remote_cfg` (joystick calibration) + `remote` (PID, speed, mode, steer) |
-| Build | 1,133,320 B flash (86%) / 47,060 B RAM (14%) — `arduino-cli compile --fqbn esp32:esp32:esp32` |
+| Build | **1,136,688 B flash (86%) / 47,196 B RAM (14%)** — v1.2.0 + R-9, `arduino-cli compile --fqbn esp32:esp32:esp32` |
+| Log gates | ✅ **R-9 (2026-09-14):** `FW_LOG_LEVEL`/`FW_LOG_VERBOSE` in config.h — 30 Serial calls swept, level-2 strings compile OUT (−1,224 B); full R-8 headroom analysis in CATALOG.md §6.1 |
 
 ## File map
 

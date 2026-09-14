@@ -75,7 +75,7 @@ static void sendDirectionImmediate(Direction d) {
 void setup() {
   Serial.begin(115200);
   delay(100);
-  Serial.println("\n--- Remote (Master) boot ---");
+  FW_LOG_VERBOSE("\n--- Remote (Master) boot ---\n");
 
   loadPersistentState();
   initUI();
