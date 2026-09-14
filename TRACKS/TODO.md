@@ -62,6 +62,22 @@
       hardware (no keyboard UI today); do not build until the touch-screen remote
       exists. Full batch context: `Genum_WIRELESS_CAR/TRACKS/INTEGRATION.md` §2c (A-8
       persistence semantics).
+- [ ] **R-12 · ESP_SER dashboard WiFi display (PLAN-ONLY 2026-09-14)** — owner: in
+      ESP_SER mode the remote's dashboard should show the WiFi details + broadcast
+      id + current WiFi connection state. Data channel exists: the car's WS/STATE
+      truth (`ssid`, `ap` = `ESP32_Car_<mac>`, connection state) — the remote needs
+      an ESP_SER dashboard frame rendering `STATE`/`TEL`-carried `SSID=`/`AP=` keys
+      (parser extension in `comms.cpp` STATE handler → `state.cpp` fields →
+      `ui_*.cpp` ESP_SER frame). Pair with the car-side flag: car STATE lines must
+      carry `SSID=`/`AP=` in ESP_SER (verify — WS JSON has them, STATE lines may
+      not yet). Design cross-ref: `Genum_WIRELESS_CAR/TRACKS/INTEGRATION.md` §2d.
+- [ ] **R-13 · Rename "BLUETOOTH" display → "4WD4M" (half of X-6)** —
+      `MODE_NAMES[]` display string only; wire token `BT` stays (D-4). Coordinated
+      with car T-30 + app A-9 in one session so all controllers agree.
+- [ ] **R-14 · Project metadata + vendor notice (half of X-7)** — `config.h` gains
+      `FW_NAME`/`FW_VERSION`/`FW_VENDOR` ("GENUM SOLUTIONS PVT. LTD."); header
+      blocks on every source file; boot splash shows name + version. Shared
+      template with the fleet (X-7).
 - [ ] **R-7 · Reconnect tuning** — 4 attempts × 2 s window + 800 ms pause ≈ 11 s of
       silence before the retry prompt. Confirm on hardware that the prompt timing feels
       right with the 2WD1M car powered off, and document the observed timing.
