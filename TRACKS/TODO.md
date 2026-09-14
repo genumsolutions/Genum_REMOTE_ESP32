@@ -55,6 +55,13 @@
 - [ ] **R-6 · Per-car persistent memory** — key `lastSpeed`/`lastSteer`/`lastMode` by
       paired MAC (Preferences key per device or one JSON blob), mirroring the app's
       `deviceMemoryService.ts`. Watch flash wear; write on change with debounce.
+- [ ] **R-11 · WiFi provisioning from the remote (DEFERRED — plan-only 2026-09-14)** —
+      owner wants remote-side WiFi credential entry for cars eventually (touch-screen
+      entry on future remote hardware). The car side already accepts `WIFICFG;<ssid>;<pass>`
+      over SPP (car T-23) — the remote would reuse the same system command. Blocked on
+      hardware (no keyboard UI today); do not build until the touch-screen remote
+      exists. Full batch context: `Genum_WIRELESS_CAR/TRACKS/INTEGRATION.md` §2c (A-8
+      persistence semantics).
 - [ ] **R-7 · Reconnect tuning** — 4 attempts × 2 s window + 800 ms pause ≈ 11 s of
       silence before the retry prompt. Confirm on hardware that the prompt timing feels
       right with the 2WD1M car powered off, and document the observed timing.
