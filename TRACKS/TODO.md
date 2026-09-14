@@ -78,6 +78,11 @@
       `FW_NAME`/`FW_VERSION`/`FW_VENDOR` ("GENUM SOLUTIONS PVT. LTD."); header
       blocks on every source file; boot splash shows name + version. Shared
       template with the fleet (X-7).
+- [ ] **R-15 · Wire token rename `BT` → `4WD4M` (X-8)** — PLAN-ONLY; execute with
+      car T-32 + app A-10 in one coordinated session. `MODE_CMDS[0]` → `"4WD4M"`;
+      `mapTokenToModeIndex()` keeps `"BT"` as a permanent legacy alias so old cars'
+      STATE lines still mirror. Compatibility matrix + flash-order rule:
+      `Genum_WIRELESS_CAR/TRACKS/INTEGRATION.md` §2d X-8.
 - [ ] **R-7 · Reconnect tuning** — 4 attempts × 2 s window + 800 ms pause ≈ 11 s of
       silence before the retry prompt. Confirm on hardware that the prompt timing feels
       right with the 2WD1M car powered off, and document the observed timing.
