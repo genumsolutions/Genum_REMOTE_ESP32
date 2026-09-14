@@ -1,0 +1,126 @@
+#ifndef REMOTE_STATE_H
+#define REMOTE_STATE_H
+
+#include <Arduino.h>
+#include "config.h"
+
+// --------------------------- Enums ---------------------------
+enum Direction { DIR_NONE = -1, DIR_STOP = 0, DIR_FORWARD, DIR_BACKWARD, DIR_LEFT, DIR_RIGHT };
+
+// Added MODE_2WD1M to support car with 1 BO motor + servo steering
+enum ModeType {
+  MODE_NONE = -1,
+  MODE_BT = 0,
+  MODE_ESP_SER,
+  MODE_PATH,
+  MODE_OBS_US,
+  MODE_OBS_IR,
+  MODE_MANUAL,
+  MODE_AUTO,
+  MODE_ESP_CLI,
+  MODE_2WD1M   // NEW MODE
+};
+
+enum InputMode { INPUT_NONE = -1, INPUT_DRIVE = 0, INPUT_NAV, INPUT_AUTO };
+
+// --------------------------- Shared runtime state (externs) ---------------------------
+
+// Direction / mode / input
+extern Direction currentDir;
+extern InputMode inputMode;
+
+// Joystick calibration
+extern int joyCenterX;
+extern int joyCenterY;
+
+// Optional second joystick center (shared globally so multiple modules can read/write)
+#ifdef JOY2_X_PIN
+extern int joy2CenterX;
+extern int joy2CenterY;
+#endif
+
+// Speed (use macros from config.h: SPEED_MIN, SPEED_MAX, SPEED_STEP)
+extern int speedValue;
+
+// Steering limit (2WD1M mode): the top-bar right field shows this instead of speed.
+extern int steerValue;           // user-set MAXIMUM allowable steering angle (STEER_MIN..STEER_MAX)
+extern int previewSteer;         // live joystick-derived servo angle while driving (clamped by steerValue)
+extern bool steerPreviewActive;  // true when previewSteer should be shown
+
+// Timing
+extern unsigned long lastCmdSendTime;
+
+// Display
+extern bool displayNeedsUpdate;
+
+// --------------------------- Telemetry / PID ---------------------------
+extern float pidKp;
+extern float pidKi;
+extern float pidKd;
+extern float lastOut;
+extern float lastOff;
+
+extern int telemetryAngle;
+extern unsigned long telemetryTimestamp; // millis() when last telemetry received
+
+// --------------------------- Calibration / UI adjust state ---------------------------
+extern float calibKp;
+extern float calibKi;
+extern float calibKd;
+extern float calibOut;
+extern float calibOff;
+extern int calibSelection; // 0..4
+
+extern bool navPressed;
+extern unsigned long navPressStart;
+extern unsigned long lastAdjustTime;
+extern const unsigned long ACCEL_THRESHOLD_MS;
+extern const unsigned long ADJUST_INTERVAL_MS;
+
+// --------------------------- Status ---------------------------
+extern char statusMessage[64];
+extern bool comingSoonFlag;
+
+// Debounce / long-press
+extern unsigned long lastBtnBackTime;
+extern unsigned long lastBtnSelectTime;
+extern unsigned long lastJoySwTime;
+
+// Bluetooth / discovery
+extern volatile bool connectRequested;
+extern volatile uint8_t pendingAddr[6];
+extern volatile char pendingName[32];
+extern uint8_t targetAddr[6];
+
+// Modes arrays and indices
+extern const char *MODE_NAMES[];
+extern const char *MODE_CMDS[];
+extern const int MODE_COUNT;
+extern int modeIndex;
+extern int previewModeIndex;
+
+// Send queue timing (queue storage itself lives in comms.cpp)
+extern unsigned long lastQueuedSendTime;
+
+// --------------------------- Small state API ---------------------------
+void safeCopyStr(char *dst, const char *src, size_t dstLen);
+void safeCopyStrVolatile(volatile char *dst, const char *src, size_t dstLen);
+
+void setStatus(const char *s);
+void clearStatus();
+void setComingSoon(bool v);
+
+bool isTelemetryFresh();
+
+void loadPersistentState();
+void savePersistentState();
+
+// --------------------------- Remote state sync API ---------------------------
+// Apply authoritative state received from the car.
+// modeToken: canonical token string (e.g., "BT", "2WD1M", "AUTO") or nullptr to skip.
+// spd: -1 to skip, otherwise absolute speed value (0..255 or signed -255..255 depending on protocol).
+// trimPtr: pointer to trim value or nullptr if not present.
+// status: short status string or nullptr if not present.
+void applyRemoteState(const char *modeToken, int spd, const int *trimPtr, const char *status);
+
+#endif // REMOTE_STATE_H

@@ -1,0 +1,626 @@
+// comms.cpp
+// Queue, discovery, send/receive helpers, drive+steer integration.
+// Adjusted to enforce single command format (no-colon), coalesce SERVO, add safe-stop on disconnect/stale.
+// Updated: faster immediate sends for 2WD1M, restored SPD telemetry parsing, reduced servo sweep, inverted steering.
+
+#include "comms.h"
+#include "hardware.h"
+#include "state.h"
+#include "ui.h"
+#include <cstring>
+#include <cctype>
+#include <cmath>
+
+#if defined(ARDUINO_ARCH_ESP32)
+  #include "esp_bt_main.h"
+  #include "esp_gap_bt_api.h"
+  #include "esp_spp_api.h"
+  #include <esp_bt_device.h>
+  #include <esp_bt_defs.h>
+  #include <esp_bt.h>
+#endif
+
+#if defined(ARDUINO_ARCH_ESP32)
+BluetoothSerial SerialBT;
+#else
+void* SerialBT = nullptr;
+#endif
+
+bool btAvailable = false;
+
+static void macToShortStr(const uint8_t mac[6], char *out, int outLen) {
+  if (!out || outLen <= 0) return;
+  snprintf(out, outLen, "%02X%02X%02X", mac[3], mac[4], mac[5]);
+}
+
+#if defined(ARDUINO_ARCH_ESP32)
+// NOTE: this callback REPLACES the BluetoothSerial library's internal GAP callback
+// (esp_bt_gap_register_callback has a single slot), so it must also handle the
+// security/pairing events the library would otherwise answer on our behalf.
+static void btGapCallback(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param) {
+  if (event == ESP_BT_GAP_PIN_REQ_EVT) { // legacy pairing: answer with the fixed PIN
+    esp_bt_gap_pin_reply(param->pin_req.bda, true, BT_PAIR_PIN_LEN, (uint8_t*)BT_PAIR_PIN);
+    return;
+  }
+  if (event == ESP_BT_GAP_CFM_REQ_EVT) { // SSP numeric comparison: auto-confirm
+    esp_bt_gap_ssp_confirm_reply(param->cfm_req.bda, true);
+    return;
+  }
+  if (event == ESP_BT_GAP_KEY_NOTIF_EVT) { // SSP passkey display
+    Serial.printf("[BT] Pairing passkey: %06u\n", (unsigned int)param->key_notif.passkey);
+    return;
+  }
+  if (event == ESP_BT_GAP_AUTH_CMPL_EVT) {
+    if (param->auth_cmpl.stat == ESP_BT_STATUS_SUCCESS) {
+      Serial.println("[BT] Pairing OK");
+    } else {
+      Serial.printf("[BT] Pairing failed, status=%d\n", (int)param->auth_cmpl.stat);
+    }
+    return;
+  }
+  if (event == ESP_BT_GAP_DISC_STATE_CHANGED_EVT) return;
+  if (event != ESP_BT_GAP_DISC_RES_EVT) return;
+
+  uint8_t mac[6];
+  for (int i = 0; i < 6; ++i) mac[i] = param->disc_res.bda[i];
+
+  char nameBuf[DISC_NAME_LEN];
+  nameBuf[0] = '\0';
+  bool hasName = false;
+
+  for (int i = 0; i < param->disc_res.num_prop; ++i) {
+    if (param->disc_res.prop[i].type == ESP_BT_GAP_DEV_PROP_EIR) {
+      uint8_t *eir = (uint8_t *)param->disc_res.prop[i].val;
+      uint8_t nameLen = 0;
+      uint8_t *namePtr = esp_bt_gap_resolve_eir_data(eir, ESP_BT_EIR_TYPE_CMPL_LOCAL_NAME, &nameLen);
+      if (!namePtr || nameLen == 0) {
+        namePtr = esp_bt_gap_resolve_eir_data(eir, ESP_BT_EIR_TYPE_SHORT_LOCAL_NAME, &nameLen);
+      }
+      if (namePtr && nameLen > 0) {
+        int copyLen = (nameLen < (int)sizeof(nameBuf)-1) ? nameLen : (int)sizeof(nameBuf)-1;
+        memcpy(nameBuf, namePtr, copyLen);
+        nameBuf[copyLen] = '\0';
+        hasName = true;
+        break;
+      }
+    } else if (param->disc_res.prop[i].type == ESP_BT_GAP_DEV_PROP_BDNAME) {
+      uint8_t *bdname = (uint8_t *)param->disc_res.prop[i].val;
+      if (bdname) {
+        int bl = strlen((char*)bdname);
+        int copyLen = (bl < (int)sizeof(nameBuf)-1) ? bl : (int)sizeof(nameBuf)-1;
+        memcpy(nameBuf, bdname, copyLen);
+        nameBuf[copyLen] = '\0';
+        hasName = true;
+        break;
+      }
+    }
+  }
+
+  if (!hasName) {
+    char tmp[16];
+    macToShortStr(mac, tmp, sizeof(tmp));
+    snprintf(nameBuf, sizeof(nameBuf), "BT_%s", tmp);
+  }
+
+  noInterrupts();
+  for (int i = 0; i < 6; ++i) pendingAddr[i] = mac[i];
+  safeCopyStrVolatile(pendingName, nameBuf, sizeof(pendingName));
+  connectRequested = true;
+  interrupts();
+}
+#endif
+
+void initComms() {
+#if defined(ARDUINO_ARCH_ESP32)
+  if (!SerialBT.begin("REMOTE_CTRL", true)) {
+    btAvailable = false;
+    Serial.println("[COMMS] SerialBT.begin failed");
+    return;
+  }
+  btAvailable = true;
+  // Fixed PIN for legacy pairing (answered from btGapCallback on PIN_REQ).
+  esp_bt_gap_set_pin(ESP_BT_PIN_TYPE_FIXED, BT_PAIR_PIN_LEN, (uint8_t*)BT_PAIR_PIN);
+  esp_bt_gap_register_callback(btGapCallback);
+#else
+  btAvailable = false;
+#endif
+}
+
+void startDiscovery() {
+#if defined(ARDUINO_ARCH_ESP32)
+  if (!btAvailable) return;
+  esp_bt_gap_start_discovery(ESP_BT_INQ_MODE_GENERAL_INQUIRY, DISC_INQUIRY_LEN, 0);
+#endif
+}
+
+bool tryConnectAddr(const uint8_t addr[6]) {
+#if defined(ARDUINO_ARCH_ESP32)
+  if (!btAvailable) return false;
+  if (SerialBT.connected()) return true; // already connected (idempotent)
+  uint8_t a[6]; memcpy(a, addr, 6);
+  // Standard SPP master connect. The security level MUST match the car's
+  // ESP_SPP_SEC_NONE server: the library's default (AUTHENTICATE|ENCRYPT) forces
+  // pairing on every connect, which fails because the car runs a SEC_NONE server.
+  return SerialBT.connect(a, 0, ESP_SPP_SEC_NONE, ESP_SPP_ROLE_MASTER);
+#else
+  (void)addr; return false;
+#endif
+}
+
+// Outgoing queue (simple ring)
+static const int OUT_QUEUE_SIZE = SEND_QUEUE_SIZE;
+static char outQueue[OUT_QUEUE_SIZE][SEND_CMD_MAXLEN];
+static int outHead = 0;
+static int outTail = 0;
+static int outCount = 0;
+
+static unsigned long lastFlushTime = 0;
+static unsigned long lastDriveSendTime = 0;
+static unsigned long lastSpdSendTime = 0;
+
+static bool isPrintableCommand(const char *s) {
+  if (!s) return false;
+  int len = strlen(s);
+  if (len == 0) return false;
+  for (int i = 0; i < len; ++i) {
+    unsigned char c = (unsigned char)s[i];
+    if (c < 32 || c == 127) return false;
+  }
+  return true;
+}
+
+static void enqueueRaw(const char *cmd) {
+  if (!isPrintableCommand(cmd)) return;
+  if (outCount >= OUT_QUEUE_SIZE) {
+    // drop oldest
+    outHead = (outHead + 1) % OUT_QUEUE_SIZE;
+    outCount--;
+    Serial.println("[COMMS] Queue full: dropping oldest entry");
+  }
+  strncpy(outQueue[outTail], cmd, SEND_CMD_MAXLEN - 1);
+  outQueue[outTail][SEND_CMD_MAXLEN - 1] = '\0';
+  outTail = (outTail + 1) % OUT_QUEUE_SIZE;
+  outCount++;
+}
+
+bool enqueueBTCommandSafe(const char *cmd, bool coalesceSPD, bool highPriority) {
+  if (!isPrintableCommand(cmd)) return false;
+
+#if defined(ARDUINO_ARCH_ESP32)
+  if (btAvailable && SerialBT.connected()) {
+    // Throttle immediate SPD/SERVO/STEER to avoid flooding
+    unsigned long now = millis();
+    if ((strncmp(cmd, "SPD", 3) == 0 || strncmp(cmd, "SERVO", 5) == 0 || strncmp(cmd, "STEER", 5) == 0) &&
+        (now - lastSpdSendTime) < DRIVE_RESEND_MS) {
+      // coalesce into queue instead of immediate send
+      // fall through to queueing logic
+    } else {
+      SerialBT.println(cmd);
+      if (strncmp(cmd, "SPD", 3) == 0 || strncmp(cmd, "SERVO", 5) == 0 || strncmp(cmd, "STEER", 5) == 0) {
+        lastSpdSendTime = now;
+      }
+      lastQueuedSendTime = now;
+      return true;
+    }
+  }
+#endif
+
+  // Coalesce SPD/SERVO/STEER updates to avoid flooding (queued mode)
+  if (coalesceSPD && (strncmp(cmd, "SPD", 3) == 0 || strncmp(cmd, "SERVO", 5) == 0 || strncmp(cmd, "STEER", 5) == 0)) {
+    unsigned long now = millis();
+    if (now - lastSpdSendTime < DRIVE_RESEND_MS) {
+      int idx = outTail;
+      for (int i = 0; i < outCount; ++i) {
+        idx = (idx - 1 + OUT_QUEUE_SIZE) % OUT_QUEUE_SIZE;
+        if ((strncmp(outQueue[idx], "SPD", 3) == 0 && strncmp(cmd, "SPD", 3) == 0) ||
+            (strncmp(outQueue[idx], "SERVO", 5) == 0 && strncmp(cmd, "SERVO", 5) == 0) ||
+            (strncmp(outQueue[idx], "STEER", 5) == 0 && strncmp(cmd, "STEER", 5) == 0)) {
+          strncpy(outQueue[idx], cmd, SEND_CMD_MAXLEN - 1);
+          outQueue[idx][SEND_CMD_MAXLEN - 1] = '\0';
+          return true;
+        }
+      }
+    }
+  }
+
+  if (highPriority) {
+    if (outCount >= OUT_QUEUE_SIZE) {
+      outHead = (outHead + 1) % OUT_QUEUE_SIZE;
+      outCount--;
+    }
+    outHead = (outHead - 1 + OUT_QUEUE_SIZE) % OUT_QUEUE_SIZE;
+    strncpy(outQueue[outHead], cmd, SEND_CMD_MAXLEN - 1);
+    outQueue[outHead][SEND_CMD_MAXLEN - 1] = '\0';
+    outCount++;
+    return true;
+  }
+
+  enqueueRaw(cmd);
+  return true;
+}
+
+bool enqueueBTCommand(const char *cmd, bool coalesce, bool highPriority) {
+  return enqueueBTCommandSafe(cmd, coalesce, highPriority);
+}
+
+bool dequeueBTCommand(char *outBuf, int outBufLen) {
+  if (!outBuf || outBufLen <= 0) return false;
+  if (outCount <= 0) return false;
+
+  strncpy(outBuf, outQueue[outHead], outBufLen - 1);
+  outBuf[outBufLen - 1] = '\0';
+  outHead = (outHead + 1) % OUT_QUEUE_SIZE;
+  outCount--;
+  return true;
+}
+
+void clearSendQueue() {
+  outHead = 0;
+  outTail = 0;
+  outCount = 0;
+}
+
+void flushSendQueue() {
+  unsigned long now = millis();
+  if ((now - lastFlushTime) < (unsigned long)QUEUE_INTERVAL_MS) {
+    return;
+  }
+
+  if (outCount == 0) return;
+
+  char buf[SEND_CMD_MAXLEN];
+  if (!dequeueBTCommand(buf, sizeof(buf))) return;
+
+#if defined(ARDUINO_ARCH_ESP32)
+  if (btAvailable && SerialBT.connected()) {
+    SerialBT.println(buf);
+  }
+#else
+  (void)buf;
+#endif
+
+  if (strncmp(buf, "SPD", 3) == 0 || strncmp(buf, "SERVO", 5) == 0 || strncmp(buf, "STEER", 5) == 0) {
+    lastSpdSendTime = now;
+  }
+
+  lastFlushTime = now;
+}
+
+void sendModeImmediate(int idx) {
+  if (idx < 0 || idx >= MODE_COUNT) return;
+  const char *cmd = MODE_CMDS[idx];
+  if (!cmd || cmd[0] == '\0') return;
+  sendBTLineImmediate(cmd);
+  lastQueuedSendTime = millis();
+}
+
+void processDriveForCurrentMode() {
+  unsigned long now = millis();
+
+  if ((now - lastDriveSendTime) < (unsigned long)DRIVE_RESEND_MS) {
+    return;
+  }
+
+#if defined(ARDUINO_ARCH_ESP32)
+  if (!btAvailable || !SerialBT.connected()) {
+    return;
+  }
+#else
+  return;
+#endif
+
+  // Ensure modeIndex constant exists (enum in state.h)
+  if (modeIndex != MODE_2WD1M) return;
+
+  int smLeftX = getSmoothedX();
+  int smLeftY = getSmoothedY();
+  int leftCenterX = joyCenterX;
+  int leftCenterY = joyCenterY;
+
+#ifdef JOY2_X_PIN
+  int smRightX = getSmoothedX2();
+  int smRightY = getSmoothedY2();
+  int rightCenterX = getJoy2CenterX();
+  int rightCenterY = getJoy2CenterY();
+#else
+  int smRightX = smLeftX;
+  int rightCenterX = leftCenterX;
+#endif
+
+  // Compute signed SPD value (forward positive). The magnitude is quantized to
+  // SPEED_STEP inside SPEED_MIN..SPEED_MAX exactly like the BT-mode joystick,
+  // so the car echoes clean 5-unit steps and the UI never shows odd values.
+  int dy = smLeftY - leftCenterY;
+  int spdRaw = 0;
+  if (abs(dy) > DEADZONE) {
+    float frac;
+    if (dy < 0) {
+      float denom = (float)(leftCenterY - ADC_MIN_VAL);
+      if (denom < 100.0f) denom = 100.0f;
+      frac = (float)(leftCenterY - smLeftY) / denom;
+    } else {
+      float denom = (float)(ADC_MAX_VAL - leftCenterY);
+      if (denom < 100.0f) denom = 100.0f;
+      frac = (float)(smLeftY - leftCenterY) / denom;
+    }
+    if (frac < 0.0f) frac = 0.0f;
+    if (frac > 1.0f) frac = 1.0f;
+    int mag = quantizeSpeedToStep((int)roundf(frac * 255.0f), SPEED_STEP);
+    spdRaw = (dy < 0) ? mag : -mag;
+  }
+
+  // Compute servo deviation from center (90) from the right joystick horizontal.
+  // The remote-set steerValue is the MAXIMUM allowable steering angle: the joystick
+  // deviation is clamped to +/-steerValue, so the servo never exceeds the limit.
+  // Adjusting the limit alone never moves the servo (joystick centered -> 90).
+  int dx = smRightX - rightCenterX;
+  int deviation = 0;
+  if (abs(dx) > DEADZONE2) {
+    if (dx < 0) {
+      // Inverted: left movement should increase servo angle (turn left -> larger angle)
+      float denom = (float)(rightCenterX - ADC_MIN_VAL);
+      if (denom < 100.0f) denom = 100.0f;
+      float frac = (float)(rightCenterX - smRightX) / denom;
+      if (frac < 0.0f) frac = 0.0f;
+      if (frac > 1.0f) frac = 1.0f;
+      deviation = +(int)roundf(frac * (float)STEER_HALF_RANGE);
+    } else {
+      // Inverted: right movement should decrease servo angle (turn right -> smaller angle)
+      float denom = (float)(ADC_MAX_VAL - rightCenterX);
+      if (denom < 100.0f) denom = 100.0f;
+      float frac = (float)(smRightX - rightCenterX) / denom;
+      if (frac < 0.0f) frac = 0.0f;
+      if (frac > 1.0f) frac = 1.0f;
+      deviation = -(int)roundf(frac * (float)STEER_HALF_RANGE);
+    }
+  }
+
+  // Clamp deviation to the maximum allowable steering angle
+  if (deviation > steerValue) deviation = steerValue;
+  if (deviation < -steerValue) deviation = -steerValue;
+
+  int servoVal = 90 + deviation;
+  if (servoVal < STEER_MIN) servoVal = STEER_MIN;
+  if (servoVal > STEER_MAX) servoVal = STEER_MAX;
+
+  char buf[SEND_CMD_MAXLEN];
+
+  // SPD: send signed -255..255 (no-colon format)
+  snprintf(buf, sizeof(buf), "SPD%d", spdRaw);
+
+  // For 2WD1M we prefer immediate sends to reduce latency; still update timestamps.
+  if (btAvailable && SerialBT.connected()) {
+    sendBTLineImmediate(buf);
+    lastSpdSendTime = now;
+  } else {
+    enqueueBTCommandSafe(buf, true, false);
+  }
+
+  // SERVO: send 0..180 (immediate for lower latency)
+  snprintf(buf, sizeof(buf), "SERVO%d", servoVal);
+  if (btAvailable && SerialBT.connected()) {
+    sendBTLineImmediate(buf);
+    lastSpdSendTime = now;
+  } else {
+    enqueueBTCommandSafe(buf, true, false);
+  }
+
+  // Update live steering preview for the UI top bar (2WD1M shows steering instead of speed)
+  previewSteer = servoVal;
+  steerPreviewActive = true;
+  displayNeedsUpdate = true;
+
+  // Debug trace (only when a value changed - keeps the hot path fast)
+  static int lastDbgSpd = INT32_MIN, lastDbgServo = INT32_MIN;
+  if (spdRaw != lastDbgSpd || servoVal != lastDbgServo) {
+    Serial.printf("[DRIVE] SPD=%d SERVO=%d\n", spdRaw, servoVal);
+    lastDbgSpd = spdRaw;
+    lastDbgServo = servoVal;
+  }
+
+  lastDriveSendTime = now;
+  lastSpdSendTime = now;
+}
+
+// Small case-insensitive token helpers for telemetry lines like
+// "TEL;Kp:12.00;Ki:3.000;Kd:1.000;OUT:050;OFF:+0.75;ANGLE:+12.34".
+static const char *findTokenCI(const char *src, const char *key) {
+  if (!src || !key) return nullptr;
+  size_t n = strlen(key);
+  if (n == 0) return src;
+  for (const char *p = src; *p; ++p) {
+    size_t i = 0;
+    while (p[i] && key[i] && tolower((unsigned char)p[i]) == tolower((unsigned char)key[i])) ++i;
+    if (i == n) return p;
+  }
+  return nullptr;
+}
+
+static float tokenFloat(const char *src, const char *key) {
+  const char *p = findTokenCI(src, key);
+  if (!p) return 0.0f;
+  p += strlen(key);
+  if (*p == ':' || *p == '=') ++p;
+  while (*p && isspace((unsigned char)*p)) ++p;
+  return atof(p);
+}
+
+static int tokenInt(const char *src, const char *key) {
+  const char *p = findTokenCI(src, key);
+  if (!p) return 0;
+  p += strlen(key);
+  if (*p == ':' || *p == '=') ++p;
+  while (*p && isspace((unsigned char)*p)) ++p;
+  return atoi(p);
+}
+
+// parseTelemetryLine: extended to handle STATE;... and REQ_STATE and simple SPD telemetry
+void parseTelemetryLine(const char *line) {
+  if (!line) return;
+
+  while (*line && isspace((unsigned char)*line)) ++line;
+  if (*line == '\0') return;
+
+  // Handle live AUTO telemetry from the car: TEL;Kp:..;Ki:..;Kd:..;OUT:..;OFF:..;ANGLE:..
+  // Updates the AUTO dashboard values and marks telemetry fresh.
+  if (strncasecmp(line, "TEL;", 4) == 0 || strncasecmp(line, "TEL:", 4) == 0) {
+    pidKp = tokenFloat(line, "Kp");
+    pidKi = tokenFloat(line, "Ki");
+    pidKd = tokenFloat(line, "Kd");
+    lastOut = (float)tokenInt(line, "OUT");
+    lastOff = tokenFloat(line, "OFF");
+    telemetryAngle = (int)roundf(findTokenCI(line, "ANGLE") ? tokenFloat(line, "ANGLE") : tokenFloat(line, "ANG"));
+    telemetryTimestamp = millis();
+    displayNeedsUpdate = true;
+    return;
+  }
+
+  // Handle STATE messages first
+  if (strncasecmp(line, "STATE;", 6) == 0 || strncasecmp(line, "STATE", 5) == 0) {
+    char buf[256];
+    strncpy(buf, line, sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = '\0';
+
+    char *saveptr = nullptr;
+    char *tok = strtok_r(buf, ";", &saveptr); // "STATE"
+    char modeTok[32] = "";
+    int spd = -1;
+    int trim = INT32_MIN;
+    char statusTok[128] = "";
+
+    while ((tok = strtok_r(nullptr, ";", &saveptr)) != nullptr) {
+      char *eq = strchr(tok, '=');
+      if (!eq) eq = strchr(tok, ':');
+      if (!eq) continue;
+      *eq = '\0';
+      char *k = tok;
+      char *v = eq + 1;
+      while (*k && isspace((unsigned char)*k)) ++k;
+      while (*v && isspace((unsigned char)*v)) ++v;
+      for (char *p = k; *p; ++p) *p = (char)toupper((unsigned char)*p);
+
+      if (strcmp(k, "MODE") == 0) {
+        strncpy(modeTok, v, sizeof(modeTok) - 1);
+        modeTok[sizeof(modeTok) - 1] = '\0';
+      } else if (strcmp(k, "SPD") == 0) {
+        spd = atoi(v);
+      } else if (strcmp(k, "TRIM") == 0) {
+        trim = atoi(v);
+      } else if (strcmp(k, "STATUS") == 0) {
+        strncpy(statusTok, v, sizeof(statusTok) - 1);
+        statusTok[sizeof(statusTok) - 1] = '\0';
+      }
+    }
+
+    applyRemoteState(modeTok[0] ? modeTok : nullptr, spd, (trim != INT32_MIN) ? &trim : nullptr, statusTok[0] ? statusTok : nullptr);
+    return;
+  }
+
+  // Handle simple telemetry tokens like "SPD:120" or "SPD120"
+  if (strncasecmp(line, "SPD:", 4) == 0) {
+    int spd = atoi(line + 4);
+    if (spd < 0) spd = -spd;
+    if (inputMode != INPUT_NAV && spd > 0) {  // SPD0 = stop echo; keep the current displayed speed
+      speedValue = quantizeSpeedToStep(spd, SPEED_STEP);
+      telemetryTimestamp = millis();
+      displayNeedsUpdate = true;
+    }
+    return;
+  }
+  if (strncasecmp(line, "SPD", 3) == 0 && strlen(line) > 3) {
+    // SPD123 (no colon)
+    int spd = atoi(line + 3);
+    if (spd < 0) spd = -spd;
+    if (inputMode != INPUT_NAV && spd > 0) {  // SPD0 = stop echo; keep the current displayed speed
+      speedValue = quantizeSpeedToStep(spd, SPEED_STEP);
+      telemetryTimestamp = millis();
+      displayNeedsUpdate = true;
+    }
+    return;
+  }
+
+  // Other telemetry lines may be ignored here; car may send STATE messages instead.
+  (void)line;
+}
+
+void processIncomingBT() {
+#if defined(ARDUINO_ARCH_ESP32)
+  if (!btAvailable) return;
+  static char lineBuf[256];
+  static int linePos = 0;
+  static bool lastConnected = false;
+  static unsigned long stateRequestDeadline = 0;
+  static bool stateReceivedSinceConnect = false;
+
+  bool connectedNow = SerialBT.connected();
+
+  if (connectedNow && !lastConnected) {
+    stateReceivedSinceConnect = false;
+    stateRequestDeadline = millis() + BT_READ_TIMEOUT_MS;
+    Serial.println("[COMMS] Connected - waiting for STATE from car");
+  }
+  if (!connectedNow && lastConnected) {
+    stateReceivedSinceConnect = false;
+    stateRequestDeadline = 0;
+    Serial.println("[COMMS] Disconnected - issuing safe stop");
+    safeStopAndClearQueue();
+  }
+  lastConnected = connectedNow;
+
+  while (SerialBT.available()) {
+    char c = (char)SerialBT.read();
+    if (c == '\r') continue;
+    if (c == '\n') {
+      lineBuf[linePos] = '\0';
+      if (linePos > 0) {
+        if (strncasecmp(lineBuf, "STATE", 5) == 0) {
+          stateReceivedSinceConnect = true;
+        }
+        parseTelemetryLine(lineBuf);
+      }
+      linePos = 0;
+    } else {
+      if (linePos < (int)sizeof(lineBuf) - 1) {
+        lineBuf[linePos++] = c;
+      } else {
+        linePos = 0;
+        Serial.println("[COMMS] telemetry line overflow");
+      }
+    }
+  }
+
+  if (connectedNow && !stateReceivedSinceConnect && stateRequestDeadline != 0 && millis() > stateRequestDeadline) {
+    Serial.println("[COMMS] No STATE received - requesting state from car");
+    sendBTLineImmediate("REQ_STATE");
+    stateRequestDeadline = millis() + (BT_READ_TIMEOUT_MS * 4);
+  }
+
+  // If connected but telemetry stale for long time, request state and safe-stop after extended timeout
+  if (connectedNow && !isTelemetryFresh() && telemetryTimestamp != 0 && (millis() - telemetryTimestamp) > (TELEMETRY_FRESH_MS * 3)) {
+    Serial.println("[COMMS] Telemetry stale - requesting state and issuing safe stop");
+    sendBTLineImmediate("REQ_STATE");
+    safeStopAndClearQueue();
+  }
+#endif
+}
+
+void sendBTLineImmediate(const char *s) {
+#if defined(ARDUINO_ARCH_ESP32)
+  if (!btAvailable || !SerialBT.connected() || !s) return;
+  SerialBT.print(s);
+  SerialBT.print("\n");
+  lastQueuedSendTime = millis();
+#else
+  (void)s;
+#endif
+}
+
+void safeStopAndClearQueue() {
+  // Clear queued drive commands and send neutral commands immediately
+  clearSendQueue();
+  // SPD0 and SERVO90 are the neutral commands (no-colon format)
+  sendBTLineImmediate("SPD0");
+  sendBTLineImmediate("SERVO90");
+  lastSpdSendTime = millis();
+  Serial.println("[COMMS] Safe stop sent (SPD0, SERVO90) and queue cleared");
+}

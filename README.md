@@ -1,0 +1,238 @@
+# Remote Controller (2WD1M) — ESP32
+
+ESP32-based Bluetooth (SPP master) remote controller for a **2WD1M** car.
+It was designed for a car with one BO/brushed drive motor + one steering servo;
+when paired with the differential self-balancing car in this workspace, the
+2WD1M mode's signed `SPD<±255>` and `SERVO<0..180>` commands map to
+forward/backward + left/right tank steering. It features two joysticks,
+an SH1106 128x64 I2C OLED (U8g2), mode switching, joystick calibration,
+telemetry parsing, and a small coalescing command queue with safe-stop on
+disconnect or stale telemetry.
+
+## Requirements (metadata)
+
+- 2 analog joysticks: left = drive; right = steering (X) in non-2WD1M modes /
+  steering-limit + nav input in 2WD1M mode.
+- 2 buttons (Select, Back) + joystick click (auto-mode calibration).
+- 1.3" OLED SH1106 128x64 I2C (U8g2); full UI: greeting, discovery,
+  connecting, dashboard with mode preview, reconnect prompt, tuning screens.
+- Speed range 100..255 in 5-unit steps (`SPD<n>` no-colon format), adjusted
+  only in NAV mode while the Speed field is highlighted — never live while
+  driving (see Control Mapping).
+- 2WD1M mode: left stick = BO motor (F/B), right stick X = servo steering
+  clamped to the configured limit; steering limit 0..180 in 5° steps is set in
+  NAV via right-stick up/down and saved with Select (never moves the servo).
+- Safe stop on disconnect/stale telemetry; fast silent auto-reconnect to the
+  last known device before showing the retry prompt.
+- Persistent EEPROM state (speed, steering limit, mode, joystick calibration),
+  Bluetooth pair PIN `"1234"`.
+
+## Build Metadata
+
+| Item        | Value                                                      |
+|-------------|------------------------------------------------------------|
+| Board       | ESP32 Dev Module (`esp32:esp32:esp32`, Arduino core 3.3.11)|
+| Language    | Arduino C++ (sketch + `.h`/`.cpp` modules)                 |
+| Libraries   | U8g2 (SH1106 OLED); BluetoothSerial + Preferences (ESP32 core) |
+| Last build  | 1,133,320 B flash (86%), 47,060 B RAM (14%) — compiles clean |
+| Build tool  | `arduino-cli compile --fqbn esp32:esp32:esp32`             |
+
+## Changelog
+
+- **2026-08-12 — v1.1.2 (unreleased):** Speed/steer no longer change live while
+  driving. Removed `updateSpeedFromJoystick2()` and its deferred-save block:
+  the right joystick only edits the highlighted top-bar field in NAV mode
+  (Select to enter/confirm). Fixes the right stick changing speed "any time"
+  and AUTO/other modes resetting the displayed speed toward 100 (root cause:
+  analog drift past the deadzone re-mapped `speedValue` toward `SPEED_MIN` and
+  sent `SPD<n>` every loop). AUTO and all other modes now keep the last saved
+  speed. NAV-guarded speed mirroring in `applyRemoteState()`/SPD handlers was
+  already in place so the car echo can no longer snap back an in-progress edit.
+- **2026-08-11 — v1.1.1:** Fixed Bluetooth SPP connect failure (pairing trap):
+  `tryConnectAddr()` now connects with `ESP_SPP_SEC_NONE` + `ESP_SPP_ROLE_MASTER`
+  matching the car's non-secure SPP server; `initComms()` sets a fixed PIN
+  (`esp_bt_gap_set_pin(ESP_BT_PIN_TYPE_FIXED, BT_PAIR_PIN_LEN, BT_PAIR_PIN)`);
+  the GAP callback handles `PIN_REQ`/`CFM_REQ`/`KEY_NOTIF`/`AUTH_CMPL` and no
+  longer drops auth events. Car side: server keeps `ESP_SPP_SEC_NONE` and sets
+  the same PIN via `SerialBT.setPin()`.
+
+## Quick Start
+
+Prerequisites:
+- Arduino IDE (or PlatformIO) with the **esp32** board package (tested with `esp32:esp32:esp32`).
+- Library: **U8g2** (SH1106 OLED). `BluetoothSerial` and `Preferences` ship with the ESP32 core.
+
+Build:
+1. Open `Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0.ino` in the IDE
+   (the sketch folder and `.ino` must keep this exact name).
+2. Verify pin assignments in `config.h` match your wiring.
+3. Compile and upload to the ESP32.
+
+First boot:
+- If no stored calibration exists the joysticks auto-calibrate — keep them
+  centered until the calibration message disappears.
+- Pair the host/car with PIN defined by `BT_PAIR_PIN` (default `"1234"`).
+
+## Hardware and Pin Map (`config.h`)
+
+| Component        | Signal            | Pin | Notes                            |
+|------------------|-------------------|-----|----------------------------------|
+| Joystick 1       | X (ADC1_CH6)      | 34  | `JOY_X_PIN`                      |
+| Joystick 1       | Y (ADC1_CH7)      | 35  | `JOY_Y_PIN`                      |
+| Joystick 1       | Push switch       | 25  | `JOY_SW_PIN`, active-low         |
+| Back button      | Digital input     | 26  | `BTN_BACK_PIN`, active-low       |
+| Select button    | Digital input     | 27  | `BTN_SELECT_PIN`, active-low     |
+| Joystick 2 (opt) | X                 | 32  | `JOY2_X_PIN`                     |
+| Joystick 2 (opt) | Y                 | 33  | `JOY2_Y_PIN`                     |
+| Joystick 2 (opt) | Push switch       | 14  | `JOY2_SW_PIN`, active-low        |
+| OLED (SH1106)    | I2C (SCL/SDA)     | 22/21 | default ESP32 I2C pins          |
+
+> All buttons use `INPUT_PULLUP` and are active-low. Joystick 2 is optional:
+> define `JOY2_X_PIN` in `config.h` to enable it. Keep `config.h` as the single
+> source of truth for pins and timing.
+
+## Control Mapping (2WD1M mode)
+
+- **Left joystick Y** → motor speed: `SPD<value>`, signed `-255..255`
+  (positive = forward, negative = reverse).
+- **Right joystick X** → servo steering: `SERVO<angle>`, `0..180`, centered on 90.
+- The steering is limited to the remote-set **maximum allowable steering angle**
+  (`Steer` in the dashboard top bar, `0..180` in 5° steps): the joystick may
+  command the servo up to `±Steer` around center 90. Default `90` = full
+  lock-to-lock range (for drifting); a smaller value narrows steering.
+- Setting the limit works **like speed in the Bluetooth modes**, but it is only
+  possible while the **Steer field is highlighted** (top bar navigation): press
+  **Select** to enter the top-bar browser, move Left/Right to the `Steer` field,
+  then Up/Down adjusts the limit in 5° steps. **Select** confirms and saves it
+  (`Steer limit:<n>` status). The top bar always shows the limit, never the
+  live servo angle.
+- While driving in 2WD1M the right stick Y is **not** used to change the limit —
+  the limit only changes in NAV when the field is highlighted, exactly like the
+  speed field in the other modes. Steering (right stick X) never moves the
+  servo outside the current limit.
+- Changing the Steer limit never moves the servo by itself — it is only applied
+  while driving (joystick deflected).
+- If joystick 2 is not present, joystick 1 X is used for steering.
+- The 2WD1M top bar shows **Steer limit** instead of **Speed** (speed has no use
+  there); all other modes show Speed `100..255` in 5-unit steps.
+
+## File Structure
+
+```
+Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0/
+├── Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0.ino  main loop, input handling, state machine glue
+├── config.h                    single source of truth: pins, timing, ranges, queue sizes
+├── state.h / state.cpp         shared runtime globals, persistence, applyRemoteState()
+├── hardware.h / hardware.cpp   ADC reads, joystick calibration/smoothing, buttons
+├── comms.h / comms.cpp         Bluetooth master, discovery, send queue, telemetry parse, safe-stop
+├── ui.h                        UI API + layout constants
+├── ui_core.cpp                 UI state machine, top bar, greeting, calibration flow
+├── ui_connect.cpp              discovery/connecting/failed/success/reconnect screens, uiTick()
+├── ui_misc.cpp                 dashboard dispatcher, bottom status bar, mode preview
+├── ui_bluetooth.cpp            Bluetooth-mode dashboard
+├── ui_autonomous.cpp           Auto-mode dashboard (PID/angle/OUT/OFF + calibration view)
+└── ui.md                       screen storyboard reference
+```
+
+## Command Protocol (no-colon format)
+
+Commands sent to the car (newline-terminated):
+
+| Purpose      | Example           | Notes                                   |
+|--------------|-------------------|-----------------------------------------|
+| Direction    | `F` `B` `L` `R` `S` | non-2WD1M modes                    |
+| Speed        | `SPD170` / `SPD-120` | 2WD1M uses signed `-255..255`     |
+| Servo        | `SERVO90`         | `0..180`, center 90                     |
+| Mode select  | `2WD1M` `BT` `AUTO` ... | tokens from `MODE_CMDS[]`         |
+| Calibration  | `CFG;Kp:12.00;Ki:3.000;Kd:1.000;OUT:0;OFF:0` | sent on save        |
+| Request state| `REQ_STATE`        | sent on connect / stale telemetry       |
+
+Telemetry received from the car:
+- `STATE;MODE=2WD1M;SPD=120;TRIM=0;STATUS=Forward` — authoritative state,
+  handled by `applyRemoteState()` (keeps the mode/speed mirror in sync).
+- `TEL;Kp:12.30;Ki:0.50;Kd:3.10;OUT:050;OFF:+0.75;ANGLE:+12.34` — live AUTO
+  telemetry from the self-balancing car; updates the AUTO dashboard
+  (P/D/I, OUT, OFF, Angle) and marks telemetry fresh.
+- `SPD<value>` — simple speed feedback (updates display).
+
+## Configuration Constants (`config.h`)
+
+Key macros and current values:
+
+| Macro                     | Value  | Purpose                                  |
+|---------------------------|--------|------------------------------------------|
+| `BT_PAIR_PIN`             | `"1234"` | Bluetooth pairing PIN                 |
+| `DRIVE_RESEND_MS`         | `30`   | minimum resend interval for drive cmds    |
+| `QUEUE_INTERVAL_MS`       | `50`   | queue flush cadence                       |
+| `CONNECTING_TIMEOUT_MS`   | `5000` | connect attempt timeout (UI)              |
+| `CONN_SUCCESS_MS`         | `900`  | "Connected!" display duration             |
+| `DISC_INQUIRY_LEN`        | `6`    | discovery inquiry length in 1.28s units (~8s) |
+| `AUTO_RECONNECT_TIMEOUT_MS` | `2000` | per-attempt connect window while reconnecting |
+| `AUTO_RECONNECT_INTERVAL_MS` | `800` | pause between silent reconnect attempts |
+| `AUTO_RECONNECT_MAX_ATTEMPTS` | `4`  | max silent attempts before retry prompt   |
+| `DEADZONE` / `DEADZONE2`  | `400`  | joystick deadzone (ADC units)             |
+| `CAL_SAMPLES` / `CAL_SAMPLES2` | `60` | calibration samples per axis          |
+| `SMOOTH_SAMPLES` / `SMOOTH_SAMPLES2` | `6` | smoothing weight             |
+| `DEBOUNCE_MS`             | `200`  | button debounce                           |
+| `SELECT_LONG_MS`          | `1500` | long-press threshold for Select           |
+| `TELEMETRY_FRESH_MS`      | `5000` | telemetry considered stale after this     |
+| `BT_READ_TIMEOUT_MS`      | `200`  | STATE request timeout on connect          |
+| `SEND_QUEUE_SIZE`         | `24`   | outgoing command queue size               |
+| `SEND_CMD_MAXLEN`         | `32`   | max command length in queue               |
+| `SPEED_MIN`/`SPEED_MAX`/`SPEED_STEP` | `100`/`255`/`5` | UI speed range (5-unit steps) |
+| `STEER_MIN`/`STEER_MAX`/`STEER_STEP` | `0`/`180`/`5`   | 2WD1M max steering limit range (top bar) |
+| `STEER_DEFAULT`          | `90`  | default max steering limit (90 = full range) |
+| `STEER_HALF_RANGE`       | `90`  | raw joystick sweep before the limit clamp; 90 = full 0..180 |
+| `MAIN_LOOP_MIN_MS`        | `10`   | minimum main-loop iteration time          |
+
+## Persistence (Preferences)
+
+- Joystick calibration: namespace `remote_cfg`, keys `joyX`, `joyY`, `joy2X`, `joy2Y`.
+- PID/calibration/UX: namespace `remote`, keys `pidKp`, `pidKi`, `pidKd`,
+  `lastOut`, `lastOff`, `calKp`, `calKi`, `calKd`, `calOut`, `calOff`,
+  `lastSpeed`, `lastMode`, `lastSteer`.
+
+> Keys are stable on purpose; renaming them breaks backward compatibility.
+
+## Command Queue and Coalescing
+
+- `enqueueBTCommandSafe(cmd, coalesce, highPriority)` adds commands.
+- `SPD`/`SERVO`/`STEER` entries are coalesced (latest value replaces a queued
+  entry) and throttled by `DRIVE_RESEND_MS` to avoid flooding.
+- When the queue is full, the oldest entry is dropped (logged).
+- `sendBTLineImmediate()` bypasses the queue — reserved for critical commands
+  (safe-stop, connect-time STATE requests).
+- On disconnect or stale telemetry, `safeStopAndClearQueue()` clears the queue
+  and sends the neutral commands `SPD0` and `SERVO90`.
+
+## Calibration
+
+- First boot with no stored calibration runs `calibrateJoystick()` (collects
+  `CAL_SAMPLES`, discards min/max, saves center).
+- Startup auto-correct samples 20 readings and adjusts the center if drift
+  exceeds 30 ADC units — keep joysticks centered during boot.
+- Manual recalibration: enter AUTO mode dashboard, long-press Select to enter
+  calibration, navigate with the joystick, Select saves and sends the `CFG;...`
+  line.
+
+## Troubleshooting
+
+- Noisy joystick readings: check wiring and ADC1 pins (34/35), raise
+  `DEADZONE`/`SMOOTH_SAMPLES`.
+- Bluetooth discovery shows nothing: confirm `initComms()` succeeded
+  (`SerialBT.begin()`), ensure the car is discoverable.
+- Pairing fails: verify the host PIN matches `BT_PAIR_PIN`.
+- Car does not stop on disconnect: verify the car handles `SPD0`/`SERVO90`.
+- UI sluggish: `delay()` calls exist only in calibration and connect retry
+  paths (startup-only by design).
+
+## Coding Standards
+
+- All pins/timing constants live in `config.h`; do not re-define them elsewhere.
+- UI modules must not touch pins directly (joystick reads happen in the main
+  loop / `hardware.*`).
+- Shared buffers written from the GAP callback are `volatile` and copied under
+  `noInterrupts()`/`interrupts()` before use.
+- Use `safeCopyStr` / `safeCopyStrVolatile` for all string copies.
+- Keep `Preferences` keys stable.
+- Prefer the public APIs declared in the headers over ad-hoc `extern` statements.

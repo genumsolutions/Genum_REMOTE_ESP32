@@ -1,0 +1,62 @@
+# FAILSAFE — Genum_REMOTE_ESP32
+
+> Remote-local rules (R-numbers). Workspace incidents live in `../../guide/FAILSAFES.md`
+> (F-numbers — F-4 speed drift was a remote firmware fix, recorded there). Read before
+> touching comms/UI/safety code.
+
+## Rules
+
+### R-1 · Safe-stop is sacred
+`safeStopAndClearQueue()` must always send `SPD0` + `SERVO90` **immediately** (queue
+bypass) on disconnect or stale telemetry, and only *then* start reconnect. Any new code
+path that can break the BT link (deep-sleep, mode change, OTA) must call it first.
+Regression test: pull car power while driving → wheels stop within one command cycle,
+no queued `F` resumes them after reconnect.
+
+### R-2 · Never mirror speed/steer outside NAV
+v1.1.2 root cause (guide F-4): analog drift re-sent `SPD<n>` while driving. Keep the
+NAV-highlighted-only edit path; `applyRemoteState()` mirrors must stay quantized to the
+5-step grid and skipped while NAV-editing. Any new "quick adjust" feature must go through
+the same guard.
+
+### R-3 · GAP callback buffers are volatile
+Shared strings written from the Bluetooth GAP callback (`pendingAddr`, `pendingName`)
+are copied under `noInterrupts()`/`interrupts()` via `safeCopyStrVolatile`. New callback
+data follows the same pattern — never read a callback-written buffer directly.
+
+### R-4 · Coalescing protects the link
+`SPD`/`SERVO`/`STEER` coalesce and `DRIVE_RESEND_MS` throttles — do not bypass with
+`enqueueBTCommand(..., coalesce=false)` for continuous streams; use
+`sendBTLineImmediate()` only for stop/`REQ_STATE`-class commands. Flooded SPP buffers
+cause exactly the "car ignores commands" symptom.
+
+### R-5 · Preferences keys are a contract
+Renaming/removing keys orphans user calibration and tuning on updated devices. Add new
+keys with defaults; keep old ones readable for one release if values migrate.
+
+### R-6 · UI never touches pins
+Joystick/button reads live in `hardware.*` + the main loop; `ui_*.cpp` renders state
+only. A UI module that reads ADC directly will double-consume smoothing state.
+
+### R-7 · Discovery is the slow path
+`DISC_INQUIRY_LEN 6` (~8 s) is tuned; don't lower it casually — shorter inquiries miss
+phones/cars mid-discoverable-window and look like "broken Bluetooth" (hard to debug on
+hardware). Any change gets a device A/B note here.
+
+## Verification matrix (hardware, before closing a milestone)
+
+| # | Check | Pass criteria |
+|---|---|---|
+| VR-1 | Compile | `arduino-cli compile --fqbn esp32:esp32:esp32` 0 errors, size noted in `CATALOG.md` §6 |
+| VR-2 | Boot calibration | fresh flash → auto-cal completes with sticks centered; stored flash skips it |
+| VR-3 | Pair + connect | 2WD1M car pairs with PIN 1234; "Connected!" screen; silent reconnect works after car power cycle |
+| VR-4 | Drive | left stick = signed SPD, right X = servo (clamped by Steer limit); stops on release |
+| VR-5 | Safe-stop | kill car power mid-drive → `SPD0`+`SERVO90` sent, queue cleared, no motion on reconnect |
+| VR-6 | NAV edits | speed/steer change ONLY in NAV with field highlighted; Select saves + sends |
+| VR-7 | Mode tokens | all 9 tokens send; unsupported mode on a car degrades gracefully (status message, no crash) |
+| VR-8 | AUTO telemetry | self-balance car: TEL lines update P/D/I/OUT/OFF/Angle; stale after 5 s → stale indicator (once R-5 lands) |
+
+## Incident log (remote-local)
+
+*(empty — remote incidents currently live in `../../guide/FAILSAFES.md` F-4; new
+remote-only incidents get R-numbers here)*

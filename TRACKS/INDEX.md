@@ -1,0 +1,61 @@
+# Genum_REMOTE_ESP32 — TRACKS
+
+> **Entry point for the hand-held remote's tracking docs.** Catalog / guide / to-do /
+> failsafe for `Genum_REMOTE_ESP32` live here. Docs only — no firmware in this folder.
+> (The remote's own code docs stay in its `README.md` + `ui.md`; this folder tracks
+> *work*, not usage.)
+
+## Status snapshot (2026-09-14 — after wireless-car R1 + car P1c)
+
+> ⚠️ The remote source tree was deleted and re-added fresh on 2026-09-13 (owner reset).
+> Current code is the v1.1.2 baseline below. Its README changelog (v1.1.1/v1.1.2
+> notes) matches this source — verified 2026-09-13 (`esp_bt_gap_set_pin` in comms.cpp,
+> NAV-guarded drive logic in the .ino).
+>
+> ✅ **2026-09-14 progress (remote unchanged, ecosystem moved):** device round **R1**
+> against the wireless car PASSED remote-side (pairing `WIRELESS CAR`, drive, all 9
+> tokens, `STATE;` sync, fast mode switching — GUIDE §2 row updated). Car-side R1
+> defects (W-8..W-13) were rectified in the car's **P1c batch (v1.3.1-P1c,
+> compile-verified; R2 device round pending)** — including T-19, which puts
+> `CAP=STUB` on the car's `STATE;` lines. **Remote firmware follow-up now unblocked:
+> R-10** (parse + cache CAP=STUB → `isModeAvailable()` from car truth). No remote code
+> changed on 2026-09-14; R1 evidence in `Genum_WIRELESS_CAR/TRACKS/DEVICE-TESTS.md`.
+
+| Item | Value |
+|---|---|
+| Firmware version | **v1.1.2** (unreleased, per README changelog) |
+| Role | Bluetooth SPP **master** remote; 2 joysticks + Select/Back + SH1106 OLED |
+| Modes offered | 9 (`MODE_CMDS[]`): BT, ESP_SER, PATH, OBS_US, OBS_IR, MAN, AUTO, ESP_CLI, 2WD1M |
+| Primary pairing | 2WD1M car (signed `SPD` + `SERVO`); also drives BT/AUTO-capable cars incl. self-balance |
+| Safe behavior | safe-stop (`SPD0`+`SERVO90`) + queue clear on disconnect / stale telemetry; silent auto-reconnect ×4 then prompt |
+| Persistence | Preferences ns `remote_cfg` (joystick calibration) + `remote` (PID, speed, mode, steer) |
+| Build | 1,133,320 B flash (86%) / 47,060 B RAM (14%) — `arduino-cli compile --fqbn esp32:esp32:esp32` |
+
+## File map
+
+| File | What it is | Read when |
+|---|---|---|
+| `INDEX.md` | This file — snapshot + rules | Every session |
+| `CATALOG.md` | Hardware pins, UI screens, protocol, persistence keys, constants | Touching hardware/protocol/UI |
+| `GUIDE.md` | The remote's ecosystem role, per-car capability matrix, target UX, milestones | Planning work |
+| `TODO.md` | Actionable to-do list (P0..P3) | Picking work |
+| `FAILSAFE.md` | Remote-local rules (R-numbers) + verification matrix | Before/after firmware changes |
+
+## Relationship to other docs
+
+- `../../guide/` — workspace ledger (app/website releases, F-number incidents). The
+  remote's F-4 incident lives there; remote-local rules get R-numbers here.
+- `../README.md` — full usage/protocol reference (keep in sync: it is the source the
+  app catalog was built from).
+- `../ui.md` — screen storyboard; new screens get drawn there first (same discipline as
+  the self-balance car's `storyboard.md`).
+
+## Rules of use
+
+1. Update the snapshot + `TODO.md` at the end of every session touching the remote.
+2. Firmware changes are "done" only after headless compile passes **and** a device test
+   round is recorded (owner flashes via Arduino IDE — guide F-19).
+3. New protocol lines or mode tokens: update `../README.md` §protocol, `CATALOG.md`
+   here, and the app/website catalogs (`roboCarCatalog.ts` both copies) in the same
+   change (guide F-21).
+4. Keep `config.h` the single source of truth for pins/timing; never redefine elsewhere.

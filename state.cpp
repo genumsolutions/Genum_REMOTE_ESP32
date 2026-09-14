@@ -1,0 +1,329 @@
+// state.cpp
+// Shared runtime state definitions and persistence.
+// Extended to accept authoritative STATE messages from the car and to
+// handle signed SPD for 2WD1M.
+
+#include "state.h"
+#include "ui.h"
+#include <string.h>
+
+// Include Preferences only when compiling for ESP32
+#if defined(ARDUINO_ARCH_ESP32)
+  #include <Preferences.h>
+#endif
+
+// --------------------------- Defaults and definitions ---------------------------
+
+// Direction / mode / input
+Direction currentDir = DIR_STOP;
+InputMode inputMode = INPUT_DRIVE;
+
+// Joystick calibration (primary)
+int joyCenterX = DEFAULT_JOY_CENTER;
+int joyCenterY = DEFAULT_JOY_CENTER;
+
+// Optional second joystick center (shared globally)
+#ifdef JOY2_X_PIN
+int joy2CenterX = DEFAULT_JOY2_CENTER;
+int joy2CenterY = DEFAULT_JOY2_CENTER;
+#endif
+
+// Speed
+int speedValue = 170;
+
+// Steering limit (2WD1M mode)
+int steerValue = STEER_DEFAULT;
+int previewSteer = STEER_DEFAULT;
+bool steerPreviewActive = false;
+
+// Timing
+unsigned long lastCmdSendTime = 0;
+
+// Display
+bool displayNeedsUpdate = true;
+
+// --------------------------- Telemetry / PID ---------------------------
+float pidKp = 12.00f;
+float pidKi = 3.000f;
+float pidKd = 1.000f;
+float lastOut = 0.0f;
+float lastOff = 0.0f;
+int telemetryAngle = 0;
+unsigned long telemetryTimestamp = 0;
+
+// --------------------------- Calibration ---------------------------
+float calibKp = 12.00f;
+float calibKi = 3.000f;
+float calibKd = 1.000f;
+float calibOut = 0.0f;
+float calibOff = 0.0f;
+int calibSelection = 0;
+
+bool navPressed = false;
+unsigned long navPressStart = 0;
+unsigned long lastAdjustTime = 0;
+const unsigned long ACCEL_THRESHOLD_MS = 2000UL;
+const unsigned long ADJUST_INTERVAL_MS = 120UL;
+
+// --------------------------- Status ---------------------------
+char statusMessage[64] = "";
+bool comingSoonFlag = false;
+
+// Debounce
+unsigned long lastBtnBackTime = 0;
+unsigned long lastBtnSelectTime = 0;
+unsigned long lastJoySwTime = 0;
+
+// Bluetooth / discovery
+volatile bool connectRequested = false;
+volatile uint8_t pendingAddr[6] = {0};
+volatile char pendingName[32] = {0};
+uint8_t targetAddr[6] = {0};
+
+// Modes
+const char *MODE_NAMES[] = {
+  "Bluetooth", "EspWebServer", "PathFollowing", "Obstacle_US",
+  "ObstacleIR", "Manual", "Autonomous", "EspWebClient", "2WD1M"
+};
+const char *MODE_CMDS[] = { "BT", "ESP_SER", "PATH", "OBS_US", "OBS_IR", "MAN", "AUTO", "ESP_CLI", "2WD1M" };
+const int MODE_COUNT = 9;
+int modeIndex = 0;
+int previewModeIndex = -1;
+
+// Send queue flush cadence (queue storage lives in comms.cpp)
+unsigned long lastQueuedSendTime = 0;
+
+// --------------------------- Helpers ---------------------------
+static inline void safeCopyInternal(char *dst, const char *src, size_t dstLen) {
+  if (!dst || !src || dstLen == 0) return;
+  strncpy(dst, src, dstLen - 1);
+  dst[dstLen - 1] = '\0';
+}
+
+void safeCopyStr(char *dst, const char *src, size_t dstLen) {
+  safeCopyInternal(dst, src, dstLen);
+}
+
+void safeCopyStrVolatile(volatile char *dst, const char *src, size_t dstLen) {
+  if (!dst || !src || dstLen == 0) return;
+  char *tmp = (char*)dst;
+  strncpy(tmp, src, dstLen - 1);
+  tmp[dstLen - 1] = '\0';
+}
+
+void setStatus(const char *s) {
+  if (!s) return;
+  safeCopyInternal(statusMessage, s, sizeof(statusMessage));
+  displayNeedsUpdate = true;
+}
+
+void clearStatus() {
+  statusMessage[0] = '\0';
+  displayNeedsUpdate = true;
+}
+
+void setComingSoon(bool v) {
+  comingSoonFlag = v;
+  displayNeedsUpdate = true;
+}
+
+bool isTelemetryFresh() {
+  unsigned long now = millis();
+  if (telemetryTimestamp == 0) return false;
+  return (now - telemetryTimestamp) < TELEMETRY_FRESH_MS;
+}
+
+// --------------------------- Persistence ---------------------------
+
+#if defined(ARDUINO_ARCH_ESP32)
+static const char *PREF_NS = "remote";
+static const char *KEY_PID_KP = "pidKp";
+static const char *KEY_PID_KI = "pidKi";
+static const char *KEY_PID_KD = "pidKd";
+static const char *KEY_LASTOUT = "lastOut";
+static const char *KEY_LASTOFF = "lastOff";
+static const char *KEY_CAL_KP = "calKp";
+static const char *KEY_CAL_KI = "calKi";
+static const char *KEY_CAL_KD = "calKd";
+static const char *KEY_CAL_OUT = "calOut";
+static const char *KEY_CAL_OFF = "calOff";
+static const char *KEY_LAST_SPEED = "lastSpeed";
+static const char *KEY_LAST_MODE = "lastMode";
+static const char *KEY_LAST_STEER = "lastSteer";
+#endif
+
+void loadPersistentState() {
+#if defined(ARDUINO_ARCH_ESP32)
+  Preferences prefs;
+  if (prefs.begin(PREF_NS, true)) {
+    pidKp = prefs.getFloat(KEY_PID_KP, pidKp);
+    pidKi = prefs.getFloat(KEY_PID_KI, pidKi);
+    pidKd = prefs.getFloat(KEY_PID_KD, pidKd);
+    lastOut = prefs.getFloat(KEY_LASTOUT, lastOut);
+    lastOff = prefs.getFloat(KEY_LASTOFF, lastOff);
+    calibKp = prefs.getFloat(KEY_CAL_KP, pidKp);
+    calibKi = prefs.getFloat(KEY_CAL_KI, pidKi);
+    calibKd = prefs.getFloat(KEY_CAL_KD, pidKd);
+    calibOut = prefs.getFloat(KEY_CAL_OUT, lastOut);
+    calibOff = prefs.getFloat(KEY_CAL_OFF, lastOff);
+
+    // Load mirrored speed and mode if present
+    speedValue = prefs.getInt(KEY_LAST_SPEED, speedValue);
+    if (speedValue < SPEED_MIN) speedValue = SPEED_MIN;
+    if (speedValue > SPEED_MAX) speedValue = SPEED_MAX;
+    int storedMode = prefs.getInt(KEY_LAST_MODE, -1);
+    if (storedMode >= 0 && storedMode < MODE_COUNT) {
+      modeIndex = storedMode;
+    }
+
+    // Load mirrored steering setting (2WD1M) if present
+    int storedSteer = prefs.getInt(KEY_LAST_STEER, steerValue);
+    if (storedSteer < STEER_MIN) storedSteer = STEER_MIN;
+    if (storedSteer > STEER_MAX) storedSteer = STEER_MAX;
+    steerValue = storedSteer;
+    previewSteer = steerValue;
+
+    prefs.end();
+  }
+#else
+  // Non-ESP32 builds: no persistent storage available; keep defaults.
+  (void)pidKp; (void)pidKi; (void)pidKd; (void)lastOut; (void)lastOff;
+  (void)calibKp; (void)calibKi; (void)calibKd; (void)calibOut; (void)calibOff;
+  (void)speedValue; (void)modeIndex;
+#endif
+}
+
+void savePersistentState() {
+#if defined(ARDUINO_ARCH_ESP32)
+  Preferences prefs;
+  if (prefs.begin(PREF_NS, false)) {
+    prefs.putFloat(KEY_PID_KP, pidKp);
+    prefs.putFloat(KEY_PID_KI, pidKi);
+    prefs.putFloat(KEY_PID_KD, pidKd);
+    prefs.putFloat(KEY_LASTOUT, lastOut);
+    prefs.putFloat(KEY_LASTOFF, lastOff);
+    prefs.putFloat(KEY_CAL_KP, calibKp);
+    prefs.putFloat(KEY_CAL_KI, calibKi);
+    prefs.putFloat(KEY_CAL_KD, calibKd);
+    prefs.putFloat(KEY_CAL_OUT, calibOut);
+    prefs.putFloat(KEY_CAL_OFF, calibOff);
+
+    // Save mirrored speed and mode for UX continuity
+    prefs.putInt(KEY_LAST_SPEED, speedValue);
+    prefs.putInt(KEY_LAST_MODE, modeIndex);
+
+    // Save mirrored steering setting (2WD1M) for UX continuity
+    prefs.putInt(KEY_LAST_STEER, steerValue);
+
+    prefs.end();
+  }
+#else
+  // Non-ESP32 builds: nothing to save.
+  (void)pidKp; (void)pidKi; (void)pidKd; (void)lastOut; (void)lastOff;
+  (void)calibKp; (void)calibKi; (void)calibKd; (void)calibOut; (void)calibOff;
+  (void)speedValue; (void)modeIndex;
+#endif
+}
+
+// --------------------------- Remote state sync ---------------------------
+
+// Helper: map canonical mode token to local modeIndex (MODE_CMDS tokens)
+static int mapTokenToModeIndex(const char *token) {
+  if (!token) return -1;
+  for (int i = 0; i < MODE_COUNT; ++i) {
+    if (MODE_CMDS[i] && strcasecmp(MODE_CMDS[i], token) == 0) return i;
+  }
+  // Accept some synonyms
+  if (strcasecmp(token, "4WD4M") == 0) return 0; // BT
+  if (strcasecmp(token, "ESP_SER") == 0) {
+    for (int i = 0; i < MODE_COUNT; ++i) if (strcmp(MODE_CMDS[i], "ESP_SER") == 0) return i;
+  }
+  return -1;
+}
+
+// Only accept short allowed statuses for display (same whitelist as car)
+static bool isAllowedDriveStatusRemote(const char* s) {
+  if (!s || !s[0]) return false;
+  const char* allowed[] = {
+    "Forward","Backward","Left","Right","Stopped","Stop","Steer Left","Steer Right","EMERGENCY STOP","Speed set","Trim updated"
+  };
+  for (size_t i = 0; i < sizeof(allowed)/sizeof(allowed[0]); ++i) {
+    size_t plen = strlen(allowed[i]);
+    if (strncasecmp(s, allowed[i], plen) == 0) return true;
+  }
+  return false;
+}
+
+// applyRemoteState: authoritative update from car
+// modeToken: canonical token string (e.g., "BT", "2WD1M", "AUTO") or nullptr to skip.
+// spd: -1 to skip, otherwise the absolute speed value the car echoes.
+// trimPtr: pointer to trim value or nullptr if not present.
+// status: short status string or nullptr if not present.
+void applyRemoteState(const char *modeToken, int spd, const int *trimPtr, const char *status) {
+  bool changed = false;
+
+  // Mode: apply authoritative mode from car (always mirror)
+  if (modeToken) {
+    int mIdx = mapTokenToModeIndex(modeToken);
+    if (mIdx >= 0 && mIdx < MODE_COUNT) {
+      if (modeIndex != mIdx) {
+        modeIndex = mIdx;
+        changed = true;
+      }
+    } else {
+      // Unknown token: ignore but notify
+      char buf[64];
+      snprintf(buf, sizeof(buf), "Unknown mode: %s", modeToken);
+      setStatus(buf);
+    }
+  }
+
+  // Speed: the car echoes an ABSOLUTE speed value in every mode.
+  //  - Non-2WD1M: the last speed setting (already 100..255, 5-unit steps).
+  //  - 2WD1M: the magnitude of the last signed drive command (also 100..255).
+  // Mirror it directly on the same step grid. NEVER rescale a 0..255 joystick
+  // fraction here: the car's magnitude is already a real speed, and rescaling
+  // would show e.g. 203 for 170 and corrupt the persisted speedValue.
+  // While the user is adjusting fields in NAV mode the car still echoes its OLD
+  // speed (it only changes once the user confirms with Select), so the mirror
+  // would snap the highlighted value back every STATE cycle and make speed
+  // changes appear impossible. Skip the mirror during NAV editing.
+  if (inputMode != INPUT_NAV && spd != -1) {
+    int mag = spd < 0 ? -spd : spd;
+    if (mag > 0 && mag <= 255) {
+      int newSpeed = quantizeSpeedToStep(mag, SPEED_STEP); // clamps SPEED_MIN..SPEED_MAX
+      if (newSpeed != speedValue) {
+        speedValue = newSpeed;
+        changed = true;
+      }
+    }
+  }
+
+  // Trim: if provided, persist (trim key not present in original remote prefs; store in calibration fields)
+  if (trimPtr) {
+    int t = *trimPtr;
+    // store trim into calibOff as an integer representation (or use dedicated key if desired)
+    calibOff = (float)t;
+    changed = true;
+  }
+
+  // Status: only set if allowed drive status
+  if (status && status[0]) {
+    if (isAllowedDriveStatusRemote(status)) {
+      setStatus(status);
+    } else {
+      // ignore verbose or unknown statuses
+    }
+  }
+
+  // Mark telemetry timestamp fresh
+  telemetryTimestamp = millis();
+
+  // Persist mirrored values for UX continuity
+  if (changed) {
+    savePersistentState();
+  }
+
+  // Ensure UI updates
+  displayNeedsUpdate = true;
+}

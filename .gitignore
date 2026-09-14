@@ -1,0 +1,19 @@
+# ---- Secrets (NEVER commit) ----
+# The remote currently has no secrets file, but if one ever appears
+# (WiFi creds for future features) it is excluded by default.
+secrets.h
+
+# ---- Arduino / build artifacts ----
+build/
+build.*/
+*.hex
+*.bin
+*.elf
+*.map
+compile_commands.json
+.cache/
+
+# ---- OS noise ----
+Thumbs.db
+.DS_Store
+desktop.ini
