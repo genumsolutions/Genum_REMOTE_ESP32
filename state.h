@@ -118,6 +118,12 @@ void safeCopyStrVolatile(volatile char *dst, const char *src, size_t dstLen);
 
 void setStatus(const char *s);
 void clearStatus();
+// R-5 follow-up: sticky status. While a sticky message is locked (e.g.
+// TELEM STALE / TELEM LOST - STOP), plain setStatus()/clearStatus() calls
+// from local UI code cannot overwrite it. Only comms.cpp's stale-telemetry
+// handler sets/clears the lock (on warning, stop, recovery, disconnect).
+void setStickyStatus(const char *s);
+void clearStickyStatus();
 void setComingSoon(bool v);
 
 bool isTelemetryFresh();

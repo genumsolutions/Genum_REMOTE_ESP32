@@ -95,6 +95,7 @@ void loop() {
   if (connectedNow && !connectedPrevLocal) {
     connectedPrevLocal = true;
     uiStopAutoReconnect();
+    clearStickyStatus(); // R-5 follow-up: release telem-warning lock on (re)connect
     setStatus("Connected");
     setComingSoon(false);
     setTopFieldLocal(TOP_MODE);
@@ -105,6 +106,7 @@ void loop() {
     connectedPrevLocal = false;
     setComingSoon(false);
     displayNeedsUpdate = true;
+    clearStickyStatus(); // R-5 follow-up: release telem-warning lock on disconnect
     safeStopAndClearQueue();
     if (uiGetLastTarget() != NULL) {
       // Fast silent reconnection to the last known device (no prompt yet).

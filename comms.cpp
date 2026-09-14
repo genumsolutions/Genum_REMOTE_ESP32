@@ -589,6 +589,7 @@ void processIncomingBT() {
     stateRequestDeadline = millis() + BT_READ_TIMEOUT_MS;
     staleWarned = false;
     staleStopFired = false;
+    clearStickyStatus(); // R-5 follow-up: release the bar for "Connected"
     Serial.println("[COMMS] Connected - waiting for STATE from car");
   }
   if (!connectedNow && lastConnected) {
@@ -596,6 +597,7 @@ void processIncomingBT() {
     stateRequestDeadline = 0;
     staleWarned = false;
     staleStopFired = false;
+    clearStickyStatus(); // R-5 follow-up: release the bar for "Disconnected"
     Serial.println("[COMMS] Disconnected - issuing safe stop");
     safeStopAndClearQueue();
   }
@@ -638,8 +640,9 @@ void processIncomingBT() {
 
   if (connectedNow && haveTelemetry && !fresh && !staleWarned) {
     staleWarned = true;
-    setStatus("TELEM STALE");
-    displayNeedsUpdate = true;
+    // Sticky (R-5 follow-up): while the link is degraded, local UI actions
+    // (speed edits, menu nav) must NOT wash this warning off the status bar.
+    setStickyStatus("TELEM STALE");
     Serial.println("[COMMS] Telemetry stale (warn) - watching for recovery");
   }
   // Recovery: telemetry returned after a warning — re-arm both phases and
@@ -647,8 +650,8 @@ void processIncomingBT() {
   if (connectedNow && haveTelemetry && fresh && staleWarned) {
     staleWarned = false;
     staleStopFired = false;
+    clearStickyStatus(); // release before writing the all-clear
     setStatus("Telem OK");
-    displayNeedsUpdate = true;
     Serial.println("[COMMS] Telemetry restored");
   }
 
@@ -663,8 +666,9 @@ void processIncomingBT() {
       Serial.println("[COMMS] Telemetry stale - requesting state and issuing safe stop");
       sendBTLineImmediate("REQ_STATE");
       safeStopAndClearQueue();
-      setStatus("TELEM LOST - STOP");
-      displayNeedsUpdate = true;
+      // Sticky escalation warn -> stop: the newer, more severe message wins
+      // and stays until recovery or disconnect.
+      setStickyStatus("TELEM LOST - STOP");
     }
   }
 #endif

@@ -34,7 +34,8 @@
 
 ## P2 — UX / safety polish
 
-- [x] **R-5 · Stale-telemetry UX** ✅ implemented 2026-09-14 (v) — remote v1.1.5.
+- [x] **R-5 · Stale-telemetry UX** ✅ implemented 2026-09-14 (v) — remote v1.1.5;
+      sticky-status hardening in v1.1.6.
       comms.cpp stale-telemetry path rebuilt edge-triggered: **warn** at 5 s
       (`TELEMETRY_FRESH_MS`) → status bar `TELEM STALE` (link degrading, car NOT yet
       stopped); **stop** at 15 s (`TELEMETRY_FRESH_MS × 3`) → REQ_STATE + safe-stop ONCE
@@ -43,9 +44,14 @@
       confirmation so a stale status never lies. Latent bug fixed in the same path: the
       15 s stop previously re-fired EVERY loop iteration (~100×/s of REQ_STATE+SPD0+
       SERVO90 spam) until telemetry returned; now fires once and re-arms only on
-      recovery/disconnect. Flags also reset on connect edges. Status note: a local user
-      action (e.g. Speed edit) can overwrite the warn text on the status bar — the stop
-      message persists because driving has ceased by then.
+      recovery/disconnect. Flags also reset on connect edges.
+      **v1.1.6 — sticky warning:** `TELEM STALE`/`TELEM LOST - STOP` are set via
+      `setStickyStatus()` (priority lock in state.cpp); plain `setStatus()`/
+      `clearStatus()` calls are suppressed while the lock is held, so local actions
+      (speed edit, menu nav, telemetry mirror) can no longer wash the warning off the
+      bar mid-episode. Lock releases on recovery (`Telem OK`), disconnect edges, and
+      (re)connect; warn→stop escalation still wins. Unconditional writer kept private
+      for the lock itself.
 - [ ] **R-6 · Per-car persistent memory** — key `lastSpeed`/`lastSteer`/`lastMode` by
       paired MAC (Preferences key per device or one JSON blob), mirroring the app's
       `deviceMemoryService.ts`. Watch flash wear; write on change with debounce.

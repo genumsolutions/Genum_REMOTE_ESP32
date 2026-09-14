@@ -68,6 +68,11 @@ const unsigned long ADJUST_INTERVAL_MS = 120UL;
 // --------------------------- Status ---------------------------
 char statusMessage[64] = "";
 bool comingSoonFlag = false;
+// R-5 follow-up: sticky-status lock. Non-empty while comms owns the status
+// bar with a safety message (TELEM STALE / TELEM LOST - STOP); plain
+// setStatus() calls are suppressed so local UI actions can't overwrite the
+// warning while telemetry is degraded. Cleared on recovery or disconnect.
+static char stickyStatus[16] = "";
 
 // Debounce
 unsigned long lastBtnBackTime = 0;
@@ -155,15 +160,39 @@ void safeCopyStrVolatile(volatile char *dst, const char *src, size_t dstLen) {
   tmp[dstLen - 1] = '\0';
 }
 
-void setStatus(const char *s) {
-  if (!s) return;
+// Unconditional writer — bypasses the sticky gate. Only the sticky API and
+// the gate itself route through this.
+static void setStatusLocked(const char *s) {
   safeCopyInternal(statusMessage, s, sizeof(statusMessage));
   displayNeedsUpdate = true;
 }
 
+void setStatus(const char *s) {
+  if (!s) return;
+  // Sticky lock (R-5 follow-up): while comms holds the bar with a telem
+  // warning, routine local setStatus() calls are silently dropped so the
+  // warning can't be washed away by e.g. a speed edit or menu navigation.
+  if (stickyStatus[0] && strcmp(stickyStatus, s) != 0) return;
+  setStatusLocked(s);
+}
+
 void clearStatus() {
+  // Same gate as setStatus(): a clear must not wipe an active sticky warning.
+  if (stickyStatus[0]) return;
   statusMessage[0] = '\0';
   displayNeedsUpdate = true;
+}
+
+void setStickyStatus(const char *s) {
+  if (!s) return;
+  // (Re)acquire the lock and write through it. Deliberately allows
+  // warn -> stop escalation: the newer, more severe message wins.
+  safeCopyInternal(stickyStatus, s, sizeof(stickyStatus));
+  setStatusLocked(s);
+}
+
+void clearStickyStatus() {
+  stickyStatus[0] = '\0';
 }
 
 void setComingSoon(bool v) {
