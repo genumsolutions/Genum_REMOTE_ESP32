@@ -34,10 +34,18 @@
 
 ## P2 — UX / safety polish
 
-- [ ] **R-5 · Stale-telemetry UX** — `TELEMETRY_FRESH_MS` (5 s) triggers safe-stop via
-      `isTelemetryFresh()`; verify what the driver *sees*: add an explicit "TELEM STALE"
-      status/instrument before the stop fires so loss-of-link is distinguishable from a
-      user stop. (Check `ui_autonomous.cpp` first.)
+- [x] **R-5 · Stale-telemetry UX** ✅ implemented 2026-09-14 (v) — remote v1.1.5.
+      comms.cpp stale-telemetry path rebuilt edge-triggered: **warn** at 5 s
+      (`TELEMETRY_FRESH_MS`) → status bar `TELEM STALE` (link degrading, car NOT yet
+      stopped); **stop** at 15 s (`TELEMETRY_FRESH_MS × 3`) → REQ_STATE + safe-stop ONCE
+      per episode + status `TELEM LOST - STOP` (names the reason — loss-of-link is now
+      distinguishable from a user stop); **recovery** → flags re-armed + `Telem OK`
+      confirmation so a stale status never lies. Latent bug fixed in the same path: the
+      15 s stop previously re-fired EVERY loop iteration (~100×/s of REQ_STATE+SPD0+
+      SERVO90 spam) until telemetry returned; now fires once and re-arms only on
+      recovery/disconnect. Flags also reset on connect edges. Status note: a local user
+      action (e.g. Speed edit) can overwrite the warn text on the status bar — the stop
+      message persists because driving has ceased by then.
 - [ ] **R-6 · Per-car persistent memory** — key `lastSpeed`/`lastSteer`/`lastMode` by
       paired MAC (Preferences key per device or one JSON blob), mirroring the app's
       `deviceMemoryService.ts`. Watch flash wear; write on change with debounce.

@@ -575,17 +575,27 @@ void processIncomingBT() {
   static bool lastConnected = false;
   static unsigned long stateRequestDeadline = 0;
   static bool stateReceivedSinceConnect = false;
+  // R-5: stale-telemetry UX. Edge-triggered flags so the driver SEES the link
+  // degrade (TELEM STALE at 5 s) BEFORE the safe-stop fires (15 s), and the
+  // stop itself fires ONCE per stale episode (previously the block re-sent
+  // REQ_STATE + SPD0 + SERVO90 every ~10 ms loop until telemetry returned).
+  static bool staleWarned = false;
+  static bool staleStopFired = false;
 
   bool connectedNow = SerialBT.connected();
 
   if (connectedNow && !lastConnected) {
     stateReceivedSinceConnect = false;
     stateRequestDeadline = millis() + BT_READ_TIMEOUT_MS;
+    staleWarned = false;
+    staleStopFired = false;
     Serial.println("[COMMS] Connected - waiting for STATE from car");
   }
   if (!connectedNow && lastConnected) {
     stateReceivedSinceConnect = false;
     stateRequestDeadline = 0;
+    staleWarned = false;
+    staleStopFired = false;
     Serial.println("[COMMS] Disconnected - issuing safe stop");
     safeStopAndClearQueue();
   }
@@ -619,11 +629,43 @@ void processIncomingBT() {
     stateRequestDeadline = millis() + (BT_READ_TIMEOUT_MS * 4);
   }
 
-  // If connected but telemetry stale for long time, request state and safe-stop after extended timeout
-  if (connectedNow && !isTelemetryFresh() && telemetryTimestamp != 0 && (millis() - telemetryTimestamp) > (TELEMETRY_FRESH_MS * 3)) {
-    Serial.println("[COMMS] Telemetry stale - requesting state and issuing safe stop");
-    sendBTLineImmediate("REQ_STATE");
-    safeStopAndClearQueue();
+  // ---- R-5: stale-telemetry UX (see flags above) ----
+  // Warning phase (TELEMETRY_FRESH_MS = 5 s): the link is degrading but the
+  // car has NOT been stopped yet — tell the driver so loss-of-link stays
+  // distinguishable from a user stop.
+  const bool haveTelemetry = telemetryTimestamp != 0;
+  const bool fresh = isTelemetryFresh();
+
+  if (connectedNow && haveTelemetry && !fresh && !staleWarned) {
+    staleWarned = true;
+    setStatus("TELEM STALE");
+    displayNeedsUpdate = true;
+    Serial.println("[COMMS] Telemetry stale (warn) - watching for recovery");
+  }
+  // Recovery: telemetry returned after a warning — re-arm both phases and
+  // confirm on the status bar so a lingering TELEM STALE never lies.
+  if (connectedNow && haveTelemetry && fresh && staleWarned) {
+    staleWarned = false;
+    staleStopFired = false;
+    setStatus("Telem OK");
+    displayNeedsUpdate = true;
+    Serial.println("[COMMS] Telemetry restored");
+  }
+
+  // Stop phase (TELEMETRY_FRESH_MS * 3 = 15 s): request state and safe-stop —
+  // ONCE per stale episode (edge-triggered; re-armed by recovery above or a
+  // disconnect). The status line names the reason so the driver knows the car
+  // was stopped by the remote's failsafe, not by their own input.
+  if (connectedNow && haveTelemetry && !fresh &&
+      (millis() - telemetryTimestamp) > (TELEMETRY_FRESH_MS * 3)) {
+    if (!staleStopFired) {
+      staleStopFired = true;
+      Serial.println("[COMMS] Telemetry stale - requesting state and issuing safe stop");
+      sendBTLineImmediate("REQ_STATE");
+      safeStopAndClearQueue();
+      setStatus("TELEM LOST - STOP");
+      displayNeedsUpdate = true;
+    }
   }
 #endif
 }

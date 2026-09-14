@@ -29,11 +29,11 @@
 
 | Item | Value |
 |---|---|
-| Firmware version | **v1.1.4 (unreleased): R-10 car-truth stub map (compile-verified 2026-09-14 (v); device gate = pair with car v1.4.0+)** |
+| Firmware version | **v1.1.5 (unreleased): R-10 car-truth stub map + R-5 stale-telemetry UX (compile-verified 2026-09-14 (v); device gate = pair with car v1.4.0+)** |
 | Role | Bluetooth SPP **master** remote; 2 joysticks + Select/Back + SH1106 OLED |
 | Modes offered | 9 (`MODE_CMDS[]`): BT, ESP_SER, PATH, OBS_US, OBS_IR, MAN, AUTO, ESP_CLI, 2WD1M |
 | Primary pairing | 2WD1M car (signed `SPD` + `SERVO`); also drives BT/AUTO-capable cars incl. self-balance |
-| Safe behavior | safe-stop (`SPD0`+`SERVO90`) + queue clear on disconnect / stale telemetry; silent auto-reconnect ×4 then prompt |
+| Safe behavior | safe-stop (`SPD0`+`SERVO90`) + queue clear on disconnect / stale telemetry; silent auto-reconnect ×4 then prompt; stale-telemetry UX: `TELEM STALE` warn at 5 s → `TELEM LOST - STOP` + safe-stop at 15 s (once per episode, R-5) |
 | Persistence | Preferences ns `remote_cfg` (joystick calibration) + `remote` (PID, speed, mode, steer) |
 | Build | 1,133,320 B flash (86%) / 47,060 B RAM (14%) — `arduino-cli compile --fqbn esp32:esp32:esp32` |
 

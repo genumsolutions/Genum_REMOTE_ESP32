@@ -39,6 +39,14 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 
 ## Changelog
 
+- **2026-09-14 — v1.1.5 (unreleased):** R-5 — stale-telemetry UX. The driver now SEES
+  the link degrade before the failsafe: status bar shows `TELEM STALE` at 5 s
+  (TELEMETRY_FRESH_MS, car not yet stopped), then `TELEM LOST - STOP` at 15 s when the
+  remote safe-stops the car (REQ_STATE + SPD0 + SERVO90) — loss-of-link is now
+  distinguishable from a user stop. Recovery re-arms the flags and confirms `Telem OK`.
+  Also fixes a latent spam bug: the 15 s stop used to re-fire every loop iteration
+  (~100×/s) until telemetry returned; it is now edge-triggered (once per stale
+  episode, re-armed on recovery/disconnect).
 - **2026-09-14 — v1.1.4 (unreleased):** R-10 — COMING SOON now reflects CAR TRUTH.
   The remote parses `;CAP=STUB` on the car's `STATE;` lines, caches it per mode token
   (`carStubMap`, reset on every fresh connect), and `isModeAvailable()` reads the cached
