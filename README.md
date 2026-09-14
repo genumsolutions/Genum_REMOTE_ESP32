@@ -34,13 +34,24 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 | Board       | ESP32 Dev Module (`esp32:esp32:esp32`, Arduino core 3.3.11)|
 | Language    | Arduino C++ (sketch + `.h`/`.cpp` modules)                 |
 | Libraries   | U8g2 (SH1106 OLED); BluetoothSerial + Preferences (ESP32 core) |
-| Last build  | 1,133,320 B flash (86%), 47,060 B RAM (14%) — compiles clean |
+| Last build  | 1,137,912 B flash (86%), 47,196 B RAM (14%) — compiles clean |
 | Build tool  | `arduino-cli compile --fqbn esp32:esp32:esp32`             |
 
 ## Changelog
 
-- **2026-09-14 — v1.2.0 (unreleased, compile PASSED 86%):** evening batch + X-8 in
-  one coordinated session (with wireless car v1.5.0 + app catalog).
+- **2026-09-14 — v1.2.0 (unreleased, compile PASSED 86%):** R-4 **NACK feedback** and
+  R-6 **per-car persistent memory** folded into the v1.2.0 batch.
+  **R-4 — "Not supported by car":** `parseTelemetryLine()` recognizes the fleet
+  NACK reply `NACK;E=UNKNOWN_MODE;ARG=<token>` (tolerates `:` separators); the car
+  is marked unavailable (`setCarStub(arg,true)`) and the status bar shows
+  `Not supported by car` — so an unsupported mode can never leave a silent half-set
+  state. Pairs with the v1.5.0 cars' `setModeFromString()` unknown-branch reply.
+  **R-6 — per-car memory:** the remote now remembers each paired car's last
+  **speed**, **mode** and **steer limit** independently. `comms.cpp` calls
+  `setPairedCarMac()` (last 3 MAC bytes) + `restoreCarMemory()` on every connect;
+  value changes persist (1 s debounce) to Preferences ns `remote`, keys
+  `pS:XXXXXX`/`pM:XXXXXX`/`pT:XXXXXX`. Old single-slot saves remain as the
+  fallback for pre-R-6 pairing (no data loss). Depot doc: TRACKS/TODO.md R-6.
   **R-13/R-15 — 4WD4M rename:** `MODE_NAMES[0]` display → `4WD4M`, `MODE_CMDS[0]`
   wire token → `4WD4M`; `mapTokenToModeIndex()` keeps `"BT"` as a PERMANENT legacy
   alias so pre-v1.5.0 cars' `MODE=BT` STATE lines still mirror (compat matrix:

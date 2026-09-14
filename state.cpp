@@ -233,6 +233,33 @@ static const char *KEY_LAST_MODE = "lastMode";
 static const char *KEY_LAST_STEER = "lastSteer";
 #endif
 
+// --------------------------- R-6: per-car persistent memory ---------------------------
+// The UX-continuity values (lastSpeed/lastSteer/lastMode) are ALSO keyed by the
+// paired car's short MAC suffix (last 3 bytes), mirroring the app's
+// deviceMemoryService.ts, so switching remote <-> car re-arms each car's last
+// drive settings. Value-change debounce guards NVS flash wear (see the save
+// block in savePersistentState()).
+static uint8_t s_pairedMac[6] = {0};
+static bool s_hasPairedMac = false;
+static int s_cachedSpeed = 0;
+static int s_cachedMode = 0;
+static int s_cachedSteer = 0;
+static bool s_cacheInit = false;
+
+static void macSuffixKey(const char *prefix, const uint8_t mac[6], char *out, size_t outLen) {
+  // Last 3 bytes -> 6 hex chars. Total key length stays well under the 15-byte
+  // Preferences key limit (e.g. "pS:A1B2C3" = 9).
+  snprintf(out, outLen, "%s%02X%02X%02X", prefix, mac[3], mac[4], mac[5]);
+}
+
+void setPairedCarMac(const uint8_t mac[6]) {
+  if (!mac) { s_hasPairedMac = false; return; }
+  memcpy(s_pairedMac, mac, 6);
+  bool has = false;
+  for (int i = 0; i < 6; ++i) if (mac[i]) { has = true; break; }
+  s_hasPairedMac = has;
+}
+
 void loadPersistentState() {
 #if defined(ARDUINO_ARCH_ESP32)
   Preferences prefs;
@@ -296,6 +323,31 @@ void savePersistentState() {
     // Save mirrored steering setting (2WD1M) for UX continuity
     prefs.putInt(KEY_LAST_STEER, steerValue);
 
+    // R-6: per-car mirror (lastSpeed/lastSteer/lastMode keyed by short MAC
+    // suffix). Written on change, with a 1 s debounce, to limit NVS wear.
+    if (s_hasPairedMac) {
+      char kS[16], kM[16], kT[16];
+      macSuffixKey("pS:", s_pairedMac, kS, sizeof(kS));
+      macSuffixKey("pM:", s_pairedMac, kM, sizeof(kM));
+      macSuffixKey("pT:", s_pairedMac, kT, sizeof(kT));
+      static unsigned long lastPerCarWrite = 0;
+      unsigned long now = millis();
+      bool changed = (!s_cacheInit) ||
+                     (speedValue != s_cachedSpeed) ||
+                     (modeIndex != s_cachedMode) ||
+                     (steerValue != s_cachedSteer);
+      if (changed && (now - lastPerCarWrite >= 1000)) {
+        prefs.putInt(kS, speedValue);
+        prefs.putInt(kM, modeIndex);
+        prefs.putInt(kT, steerValue);
+        s_cachedSpeed = speedValue;
+        s_cachedMode = modeIndex;
+        s_cachedSteer = steerValue;
+        s_cacheInit = true;
+        lastPerCarWrite = now;
+      }
+    }
+
     prefs.end();
   }
 #else
@@ -303,6 +355,35 @@ void savePersistentState() {
   (void)pidKp; (void)pidKi; (void)pidKd; (void)lastOut; (void)lastOff;
   (void)calibKp; (void)calibKi; (void)calibKd; (void)calibOut; (void)calibOff;
   (void)speedValue; (void)modeIndex;
+#endif
+}
+
+// --------------------------- R-6: per-car restore + R-10 helpers ---------------------------
+// (setPairedCarMac/macSuffixKey/cache vars live with the persistence section
+// above so savePersistentState() can use them.)
+
+void restoreCarMemory() {
+  if (!s_hasPairedMac) return;
+#if defined(ARDUINO_ARCH_ESP32)
+  char kS[16], kM[16], kT[16];
+  macSuffixKey("pS:", s_pairedMac, kS, sizeof(kS));
+  macSuffixKey("pM:", s_pairedMac, kM, sizeof(kM));
+  macSuffixKey("pT:", s_pairedMac, kT, sizeof(kT));
+  Preferences prefs;
+  if (prefs.begin(PREF_NS, true)) {
+    int spd = prefs.getInt(kS, -1);
+    if (spd >= SPEED_MIN && spd <= SPEED_MAX) speedValue = spd;
+    int idx = prefs.getInt(kM, -1);
+    if (idx >= 0 && idx < MODE_COUNT) modeIndex = idx;
+    int steer = prefs.getInt(kT, -1);
+    if (steer >= STEER_MIN && steer <= STEER_MAX) { steerValue = steer; previewSteer = steer; }
+    prefs.end();
+    s_cacheInit = true;
+    s_cachedSpeed = speedValue;
+    s_cachedMode = modeIndex;
+    s_cachedSteer = steerValue;
+    displayNeedsUpdate = true;
+  }
 #endif
 }
 

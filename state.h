@@ -135,6 +135,14 @@ bool isTelemetryFresh();
 void loadPersistentState();
 void savePersistentState();
 
+// R-6: per-car persistent memory (lastSpeed/lastSteer/lastMode keyed by the
+// paired car's short MAC suffix — mirrors the app's deviceMemoryService.ts).
+// Call setPairedCarMac() on the connect edge (with the device just selected),
+// then restoreCarMemory() binds that car's stored UX values. Writes happen in
+// savePersistentState() and are debounced by value (flash-wear guard).
+void setPairedCarMac(const uint8_t mac[6]);
+void restoreCarMemory();
+
 // --------------------------- Remote state sync API ---------------------------
 // Apply authoritative state received from the car.
 // modeToken: canonical token string (e.g., "BT", "2WD1M", "AUTO") or nullptr to skip.

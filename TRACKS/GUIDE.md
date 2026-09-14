@@ -54,8 +54,8 @@ that the car's `STATE;` lines update the dashboard correctly.
 |---|---|---|
 | MR-0 | Docs parity | R-1, R-2 (README/version consistency) |
 | MR-1 | Fleet pairing QA | R-3 matrix test on real cars, record results here |
-| MR-2 | UX guards | R-4 unknown-mode feedback, R-5 stale-telemetry UX |
-| MR-3 | Per-car memory | R-6 (MAC-keyed Preferences) |
+| MR-2 | UX guards | R-4 unknown-mode feedback (NACK) ✅, R-5 stale-telemetry UX ✅ |
+| MR-3 | Per-car memory | R-6 (MAC-keyed Preferences) ✅ |
 
 ## 5. App parity contract
 

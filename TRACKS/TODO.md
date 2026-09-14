@@ -24,13 +24,15 @@
       verified on hardware; matrix row updated). Remaining cars: 2WD1M re-verify,
       self-balance re-verify. Any surprise → incident here (R-number) and/or in the
       car's TRACKS FAILSAFE.
-- [ ] **R-4 · Unknown-mode feedback** — when the car doesn't recognize a mode token,
-      surface `Not supported by car` in the status bar instead of a silent no-op.
-      Requires cars to reply (STATE/echo). Update: the wireless car now answers
-      `REQ_STATE` and pushes `STATE;` (car T-2, done 2026-09-13) — the reply channel
-      exists; remaining work is remote-side detection of the car's
-      `Unknown mode: <token>` OLED status (whitelisted to `Stopped` in STATE) or an
-      explicit NACK line agreed fleet-wide.
+- [x] **R-4 · Unknown-mode feedback (NACK)** ✅ implemented 2026-09-14 (remote v1.2.0,
+      compile PASSED 86%) — fleet agreed an explicit NACK line so a silent half-set
+      state can never mask an unsupported mode. Cars (wireless v1.5.0, self-balance
+      SB-1, 2WD1M TD-3) reply `NACK;E=UNKNOWN_MODE;ARG=<token>` from their
+      `setModeFromString()` unknown branch when connected. comms.cpp
+      `parseTelemetryLine()` recognizes `NACK;` (and `NACK:`), marks the car stub
+      (`setCarStub(arg, true)`) and sets `Not supported by car` in the status bar.
+      Device gate: send an unsupported token → status shows the message + the mode
+      preview marks it COMING SOON from car truth.
 
 ## P2 — UX / safety polish
 
@@ -52,9 +54,16 @@
       bar mid-episode. Lock releases on recovery (`Telem OK`), disconnect edges, and
       (re)connect; warn→stop escalation still wins. Unconditional writer kept private
       for the lock itself.
-- [ ] **R-6 · Per-car persistent memory** — key `lastSpeed`/`lastSteer`/`lastMode` by
-      paired MAC (Preferences key per device or one JSON blob), mirroring the app's
-      `deviceMemoryService.ts`. Watch flash wear; write on change with debounce.
+- [x] **R-6 · Per-car persistent memory** ✅ implemented 2026-09-14 (remote v1.2.0,
+      compile PASSED 86%) — Preferences ns `remote`, keys `pS:XXXXXX`/`pM:XXXXXX`/
+      `pT:XXXXXX` where the suffix is the paired device's last 3 MAC bytes (6 hex),
+      per the app's `deviceMemoryService.ts` model. `comms.cpp` connect edge →
+      `setPairedCarMac(uiGetLastTarget())` + `restoreCarMemory()` (clamped to
+      SPEED/STEER/MODE bounds); `state.cpp` saves each change with a 1 s debounce.
+      Old single-slot `lastSpeed`/`lastMode`/`lastSteer` remain as pre-R-6 fallback,
+      so existing saved state is never orphaned. Device gate: pair car A → set
+      speed/mode/steer → re-pair car B → its own values return; re-pair A → A's
+      values return.
 - [ ] **R-11 · WiFi provisioning from the remote (DEFERRED — plan-only 2026-09-14)** —
       owner wants remote-side WiFi credential entry for cars eventually (touch-screen
       entry on future remote hardware). The car side already accepts `WIFICFG;<ssid>;<pass>`

@@ -479,6 +479,39 @@ void parseTelemetryLine(const char *line) {
     return;
   }
 
+  // R-4: fleet NACK line from the car — e.g. `NACK;E=UNKNOWN_MODE;ARG=<token>`
+  // when the car did not recognize a mode token (mixed-pair case). Surface it
+  // in the status bar instead of a silent no-op and drop the token from the
+  // NAV preview for this session (car truth: it will never be available).
+  if (strncasecmp(line, "NACK;", 5) == 0 || strncasecmp(line, "NACK:", 5) == 0) {
+    char buf[128];
+    strncpy(buf, line, sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = '\0';
+    char err[32] = "";
+    char arg[32] = "";
+    char *saveptr2 = nullptr;
+    char *tok = strtok_r(buf, ";", &saveptr2); // "NACK"
+    while ((tok = strtok_r(nullptr, ";", &saveptr2)) != nullptr) {
+      char *eq = strchr(tok, '=');
+      if (!eq) eq = strchr(tok, ':');
+      if (!eq) continue;
+      *eq = '\0';
+      if (strcasecmp(tok, "E") == 0) {
+        safeCopyStr(err, eq + 1, sizeof(err));
+      } else if (strcasecmp(tok, "ARG") == 0) {
+        safeCopyStr(arg, eq + 1, sizeof(arg));
+      }
+    }
+    if (strcasecmp(err, "UNKNOWN_MODE") == 0 && arg[0]) {
+      setCarStub(arg, true); // car truth: unknown token == never available here
+      setStatus("Not supported by car");
+      Serial.printf("[COMMS] NACK: UNKNOWN_MODE for '%s'\n", arg);
+    }
+    telemetryTimestamp = millis();
+    displayNeedsUpdate = true;
+    return;
+  }
+
   // Handle STATE messages first
   if (strncasecmp(line, "STATE;", 6) == 0 || strncasecmp(line, "STATE", 5) == 0) {
     char buf[256];
@@ -601,6 +634,10 @@ void processIncomingBT() {
     staleWarned = false;
     staleStopFired = false;
     clearStickyStatus(); // R-5 follow-up: release the bar for "Connected"
+    // R-6: bind this session to the paired car's memory and re-arm its last
+    // speed/steer/mode (null-safe: no device selected yet -> no per-car keys).
+    setPairedCarMac(uiGetLastTarget());
+    restoreCarMemory();
     Serial.println("[COMMS] Connected - waiting for STATE from car");
   }
   if (!connectedNow && lastConnected) {
