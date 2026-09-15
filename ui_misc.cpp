@@ -130,10 +130,17 @@ void draw2WD1MDashboard() {
 // (modeAvailLabel in state.cpp). Draws a centered mark over the body area —
 // the caller has already drawn the top line. Returns true when a mark was
 // drawn (and the buffer was sent, so callers must return immediately).
-static bool drawAvailMarkBody(int idx) {
-  const char *label = modeAvailLabel(idx);
-  if (!label || !label[0]) return false;
+// R-18 (device-round-2): text is now truly vertically centered in the body
+// (was ~6px low): baseline = bodyTop + (bodyH - (ascent+descent))/2 + ascent.
+static int centeredBodyBaseline() {
+  const int bodyY = TOP_BAR_HEIGHT;
+  const int bodyH = u8g2.getDisplayHeight() - TOP_BAR_HEIGHT - BOTTOM_STATUS_HEIGHT;
+  int asc = u8g2.getAscent();
+  int dsc = u8g2.getDescent();
+  return bodyY + (bodyH - (asc + dsc)) / 2 + asc;
+}
 
+static void drawCenteredBodyTitle(const char *title) {
   const int bodyX = 0;
   const int bodyY = TOP_BAR_HEIGHT;
   const int bodyW = u8g2.getDisplayWidth();
@@ -143,26 +150,98 @@ static bool drawAvailMarkBody(int idx) {
   u8g2.drawBox(bodyX, bodyY, bodyW, bodyH);
   u8g2.setDrawColor(1);
 
-  char title[48];
-  safeCopyStr(title, label, sizeof(title));
+  char buf[64];
+  safeCopyStr(buf, title ? title : "", sizeof(buf));
   u8g2.setFont(FONT_BIG);
-  if (u8g2.getStrWidth(title) > bodyW - 8) {
+  if (u8g2.getStrWidth(buf) > bodyW - 8) {
     u8g2.setFont(FONT_SMALL);
-    if (u8g2.getStrWidth(title) > bodyW - 8) {
+    if (u8g2.getStrWidth(buf) > bodyW - 8) {
       u8g2.setFont(FONT_TINY);
-      clipToWidth(title, bodyW - 8, FONT_TINY);
+      clipToWidth(buf, bodyW - 8, FONT_TINY);
     } else {
-      clipToWidth(title, bodyW - 8, FONT_SMALL);
+      clipToWidth(buf, bodyW - 8, FONT_SMALL);
     }
   }
-  int tw = u8g2.getStrWidth(title);
+  int tw = u8g2.getStrWidth(buf);
   int tx = bodyX + (bodyW - tw) / 2;
-  int ty = bodyY + BODY_TOP_PADDING + (bodyH - BODY_TOP_PADDING) / 2 + 4;
-  u8g2.drawStr(tx, ty, title);
+  int ty = centeredBodyBaseline();
+  u8g2.drawStr(tx, ty, buf);
+}
+
+static bool drawAvailMarkBody(int idx) {
+  const char *label = modeAvailLabel(idx);
+  if (!label || !label[0]) return false;
+
+  // R-18: parked marks are drawn dead-center (FONT_BIG ascent/descent math).
+  drawCenteredBodyTitle(label);
 
   drawBottomStatus(statusMessage);
   u8g2.sendBuffer();
   return true;
+}
+
+// R-17 / R-19 (device-round-2, owner report): web-mode (ESP_SER server /
+// ESP_CLI client) body frame. No gate on `carWifi*` state — the frame ALWAYS
+// renders on mode entry (kills the slow/never ESP_CLI + gate-dependent ESP_SER
+// display). Data lines are drawn inside body y = TOP_BAR_HEIGHT..below-status
+// (14..54) under a clip window so nothing can draw under the bottom status bar
+// (was: 3rd line overflowing past it and hiding network name / broadcast IP).
+static void drawWebModeDashboard(bool isClient) {
+  const int bodyX = 0;
+  const int bodyY = TOP_BAR_HEIGHT;
+  const int bodyW = u8g2.getDisplayWidth();
+  const int bodyH = u8g2.getDisplayHeight() - TOP_BAR_HEIGHT - BOTTOM_STATUS_HEIGHT;
+  const int bodyBottomExcl = u8g2.getDisplayHeight() - BOTTOM_STATUS_HEIGHT;
+
+  u8g2.setDrawColor(0);
+  u8g2.drawBox(bodyX, bodyY, bodyW, bodyH);
+  u8g2.setDrawColor(1);
+
+  // Clip guard: nothing may draw into the bottom status bar band.
+  u8g2.setClipWindow(bodyX, bodyY, u8g2.getDisplayWidth() - 1, bodyBottomExcl - 1);
+
+  char line[64];
+  if (isClient) {
+    // R-17: client mode runs 4 compact lines in FONT_TINY: header + SSID/AP/IP.
+    u8g2.setFont(FONT_TINY);
+    int ty = bodyY + 10;
+    snprintf(line, sizeof(line), "WiFi client - browser is server");
+    clipToWidth(line, bodyW - 12, FONT_TINY);
+    u8g2.drawStr(bodyX + 6, ty, line);
+    ty += 9;
+    snprintf(line, sizeof(line), "SSID: %s", carWifiSsid[0] ? carWifiSsid : "(connecting...)");
+    clipToWidth(line, bodyW - 12, FONT_TINY);
+    u8g2.drawStr(bodyX + 6, ty, line);
+    ty += 9;
+    snprintf(line, sizeof(line), "AP: %s", carWifiAp[0] ? carWifiAp : "(none)");
+    clipToWidth(line, bodyW - 12, FONT_TINY);
+    u8g2.drawStr(bodyX + 6, ty, line);
+    ty += 9;
+    if (carWifiIp[0]) snprintf(line, sizeof(line), "IP: %s", carWifiIp);
+    else snprintf(line, sizeof(line), carWifiSsid[0] ? "State: joined router" : "State: starting...");
+    clipToWidth(line, bodyW - 12, FONT_TINY);
+    u8g2.drawStr(bodyX + 6, ty, line);
+  } else {
+    // R-19: server mode stays 3 readable lines in FONT_SMALL within y=14..54.
+    u8g2.setFont(FONT_SMALL);
+    int ty = bodyY + 13;
+    snprintf(line, sizeof(line), "SSID: %s", carWifiSsid[0] ? carWifiSsid : "(connecting...)");
+    clipToWidth(line, bodyW - 12, FONT_SMALL);
+    u8g2.drawStr(bodyX + 6, ty, line);
+    ty += 12;
+    snprintf(line, sizeof(line), "AP: %s", carWifiAp[0] ? carWifiAp : "(none)");
+    clipToWidth(line, bodyW - 12, FONT_SMALL);
+    u8g2.drawStr(bodyX + 6, ty, line);
+    ty += 12;
+    if (carWifiIp[0]) snprintf(line, sizeof(line), "IP: %s", carWifiIp);
+    else snprintf(line, sizeof(line), carWifiSsid[0] ? "State: joined router" : "State: starting...");
+    clipToWidth(line, bodyW - 12, FONT_SMALL);
+    u8g2.drawStr(bodyX + 6, ty, line);
+  }
+
+  // Restore the full clip window: the bottom status bar + later frames must
+  // not inherit the body-only clip guard.
+  u8g2.setClipWindow(0, 0, u8g2.getDisplayWidth() - 1, u8g2.getDisplayHeight() - 1);
 }
 
 // Show only the mode name centered in the body area (used while browsing modes).
@@ -178,14 +257,19 @@ void drawModePreview(int previewIdx) {
   u8g2.drawBox(bodyX, bodyY, bodyW, bodyH);
   u8g2.setDrawColor(1);
 
+  const char *cmd = (previewIdx >= 0 && previewIdx < MODE_COUNT) ? MODE_CMDS[previewIdx] : nullptr;
+  // R-17/R-19: web modes render their real frame in preview (appears instantly)
+  // and skip the parked mark — the frame is their status.
+  const bool isWebMode = cmd && (strcmp(cmd, "ESP_SER") == 0 || strcmp(cmd, "ESP_CLI") == 0);
+
   // 2026-09-15: mark COMING SOON / IN PROGRESS from car CAPS truth; also
   // draws bottom status + sends buffer (mirrors the centered-title path).
-  if (drawAvailMarkBody(previewIdx)) return;
+  if (!isWebMode && drawAvailMarkBody(previewIdx)) return;
 
-  const char *cmd = (previewIdx >= 0 && previewIdx < MODE_COUNT) ? MODE_CMDS[previewIdx] : nullptr;
-
-  // For preview: show dashboard for BT/AUTO/2WD1M, otherwise show centered title.
-  if (cmd && strcmp(cmd, "4WD4M") == 0) {
+  // For preview: show dashboard for BT/AUTO/2WD1M/web modes, otherwise centered title.
+  if (isWebMode) {
+    drawWebModeDashboard(strcmp(cmd, "ESP_CLI") == 0);
+  } else if (cmd && strcmp(cmd, "4WD4M") == 0) {
     drawBluetoothDashboard();
   } else if (cmd && strcmp(cmd, "AUTO") == 0) {
     drawAutoDashboard(telemetryAngle, pidKp, pidKi, pidKd, lastOut, lastOff);
@@ -206,7 +290,7 @@ void drawModePreview(int previewIdx) {
     }
     int tw = u8g2.getStrWidth(title);
     int tx = bodyX + (bodyW - tw) / 2;
-    int ty = bodyY + BODY_TOP_PADDING + (bodyH - BODY_TOP_PADDING) / 2 + 4;
+    int ty = centeredBodyBaseline();
     u8g2.drawStr(tx, ty, title);
   }
 
@@ -247,34 +331,25 @@ void drawDashboard() {
 
   const char *cmd = (modeIndex >= 0 && modeIndex < MODE_COUNT) ? MODE_CMDS[modeIndex] : nullptr;
 
-  // For active dashboard: BT, AUTO and 2WD1M have dedicated dashboards.
-  if (cmd && strcmp(cmd, "4WD4M") == 0) {
+  // R-17/R-19: web modes (ESP_SER server / ESP_CLI client) always render their
+  // frame on the ACTIVE dashboard — no gate on `carWifi*` state (was: ESP_SER
+  // only showed the dashboard once SSID/AP arrived, ESP_CLI waited on CAPS).
+  const bool isWebMode = cmd && (strcmp(cmd, "ESP_SER") == 0 || strcmp(cmd, "ESP_CLI") == 0);
+
+  // 2026-09-15: mark the ACTIVE mode when the car reports it COMING SOON /
+  // IN PROGRESS (CAPS per-car truth; preview path marks inside drawModePreview).
+  // Web modes skip the mark — their frame is their status.
+  if (!isWebMode && drawAvailMarkBody(modeIndex)) return;
+
+  // For active dashboard: BT, AUTO, 2WD1M and the web modes have dedicated frames.
+  if (isWebMode) {
+    drawWebModeDashboard(strcmp(cmd, "ESP_CLI") == 0);
+  } else if (cmd && strcmp(cmd, "4WD4M") == 0) {
     drawBluetoothDashboard();
   } else if (cmd && strcmp(cmd, "AUTO") == 0) {
     drawAutoDashboard(telemetryAngle, pidKp, pidKi, pidKd, lastOut, lastOff);
   } else if (cmd && strcmp(cmd, "2WD1M") == 0) {
     draw2WD1MDashboard();
-  } else if (cmd && strcmp(cmd, "ESP_SER") == 0 && (carWifiSsid[0] || carWifiAp[0])) {
-    // R-12: ESP_SER dashboard shows the car's WiFi truth — configured SSID,
-    // AP fallback broadcast id, and connection state — instead of a bare
-    // centered title (owner request 2026-09-14).
-    u8g2.setFont(FONT_SMALL);
-    char line[64];
-    int ty = bodyY + BODY_TOP_PADDING + 12;
-    snprintf(line, sizeof(line), "SSID: %s", carWifiSsid[0] ? carWifiSsid : "(none)");
-    u8g2.drawStr(bodyX + 6, ty, line);
-    ty += 14;
-    snprintf(line, sizeof(line), "AP: %s", carWifiAp[0] ? carWifiAp : "(not started)");
-    u8g2.drawStr(bodyX + 6, ty, line);
-    ty += 14;
-    // R-13: live reachable IP when the car announced one (v1.5.0 `;IP=`),
-    // else keep the WiFi-joined/AP state summary as before.
-    if (carWifiIp[0]) {
-      snprintf(line, sizeof(line), "IP: %s", carWifiIp);
-    } else {
-      snprintf(line, sizeof(line), carWifiSsid[0] ? "WiFi: joined router" : "WiFi: fallback AP");
-    }
-    u8g2.drawStr(bodyX + 6, ty, line);
   } else {
     // Render centered title for other non-dashboard modes
     char title[64];
@@ -293,7 +368,7 @@ void drawDashboard() {
 
     int tw = u8g2.getStrWidth(title);
     int tx = bodyX + (bodyW - tw) / 2;
-    int ty = bodyY + BODY_TOP_PADDING + (bodyH - BODY_TOP_PADDING) / 2 + 4;
+    int ty = centeredBodyBaseline();
     u8g2.drawStr(tx, ty, title);
   }
 

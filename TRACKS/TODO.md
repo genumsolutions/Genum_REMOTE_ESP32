@@ -34,6 +34,43 @@
       Device gate: send an unsupported token → status shows the message + the mode
       preview marks it COMING SOON from car truth.
 
+## P2b — device-round-2 OLED polish (IMPLEMENTED 2026-09-15 — compile PASSED 86% = 1,138,268 B (13% headroom); DEVICE VERIFY PENDING)
+
+> Owner field report (device round after R13 flash): **ESP_CLI (client mode) takes
+> long to appear on the OLED, sometimes never displays**; COMING SOON / IN PROGRESS
+> parked marks not vertically centered; **ESP_SER dashboard doesn't show the
+> connected WiFi name + broadcast IP in the body space** — line 3 glyphs overflow
+> past the bottom status bar; mode-name bar had "(soon)" residue (car-side, T-37);
+> 4WD4M card status line flooding with duplicates. App-side companion batch
+> (A-11..A-16) lives in `genumsolutions-app/mobile/TESTING.md` R14. Device-round-2
+> fail-safe plan in `guide/FLASH-CHECKLIST-2026-09-15.md` §1 / `TRACKS/FAILSAFE.md`.
+
+- [x] **R-17 · ESP_CLI body frame** ✅ implemented 2026-09-15 (compile PASSED 86%) —
+      `drawWebModeDashboard(true)` shows "WiFi client - browser is server" + SSID/AP/IP
+      from `carWifi*` in FONT_TINY (4 lines fit the 40 px body), rendered on mode entry
+      for both preview + active paths. **Kills the slow/never-display ESP_CLI bug.**
+- [x] **R-18 · Parked marks vertical centering** ✅ implemented 2026-09-15 — new
+      `centeredBodyBaseline()` helper (true center baseline = bodyY + (bodyH − (asc+dsc))/2 + asc
+      ≈ 39, was ≈ 41) + `drawCenteredBodyTitle()` (FONT_BIG→SMALL→TINY fallback + clip);
+      wired into drawAvailMarkBody, drawModePreview centered title, and drawDashboard
+      centered title so parked marks AND non-dashboard titles share the same math.
+- [x] **R-19 · ESP_SER fits + shows network name + broadcast IP** ✅ implemented
+      2026-09-15 (compile PASSED 86%) — the `carWifiSsid[0] || carWifiAp[0]` gate is gone:
+      the web dashboard branch ALWAYS renders (placeholder `(connecting…)` when state is
+      empty). Shared `drawWebModeDashboard(false)` = exactly 3 FONT_SMALL lines in body
+      y=14..54 (SSID / AP / IP, baselines 26/38/50) under a `setClipWindow` guard that is
+      RESTORED before drawBottomStatus so nothing can draw under the bottom bar.
+      **Kills the network-name-was-absent + line-3-hidden overflow.**
+- [x] **R-21 · Status dedupe** ✅ implemented 2026-09-15 (compile PASSED 86%) —
+      `setStatusLocked()` returns early when the text is unchanged (no repaint);
+      `applyRemoteState()` sets `displayNeedsUpdate` only when an input actually changed.
+      **Kills the 4WD4M status flooding.** (App-side A-16 mirrors this in useControlHub.)
+- [x] **OLED fleet consistency (remote half)** ✅ done in this pass — FONT + spacing
+      confirmed against the fleet standard (dynamic H1 + underline, `Mode:` H2, computed
+      grid); the new web-mode frames reuse FONT_SMALL (ESP_SER) / FONT_TINY (ESP_CLI);
+      no standalone redesign.
+- [ ] **R-20 · (reserved — not in this batch)**
+
 ## P2 — UX / safety polish
 
 - [x] **R-5 · Stale-telemetry UX** ✅ implemented 2026-09-14 (v) — remote v1.1.5;

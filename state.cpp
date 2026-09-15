@@ -251,7 +251,12 @@ void safeCopyStrVolatile(volatile char *dst, const char *src, size_t dstLen) {
 
 // Unconditional writer — bypasses the sticky gate. Only the sticky API and
 // the gate itself route through this.
+// R-21 (device-round-2): only flags a repaint when the text actually changes —
+// the old unconditional `displayNeedsUpdate = true` re-rendered the dashboard
+// on every identical STATE/status write and flooded the 4WD4M status card.
 static void setStatusLocked(const char *s) {
+  if (!s || !s[0]) return;
+  if (strcmp(statusMessage, s) == 0) return;
   safeCopyInternal(statusMessage, s, sizeof(statusMessage));
   displayNeedsUpdate = true;
 }
@@ -570,6 +575,10 @@ void applyRemoteState(const char *modeToken, int spd, const int *trimPtr, const 
     savePersistentState();
   }
 
-  // Ensure UI updates
-  displayNeedsUpdate = true;
+  // R-21: redraw ONLY when an input actually changed (mode/speed/trim/status).
+  // Identical back-to-back STATE lines no longer force a repaint every cycle
+  // (was the 4WD4M status-flooding on the remote OLED).
+  if (changed) {
+    displayNeedsUpdate = true;
+  }
 }
