@@ -126,6 +126,45 @@ void draw2WD1MDashboard() {
   // Do not call drawBottomStatus() here; caller will draw bottom status.
 }
 
+// 2026-09-15: COMING SOON / IN PROGRESS mark from the car's CAPS truth
+// (modeAvailLabel in state.cpp). Draws a centered mark over the body area —
+// the caller has already drawn the top line. Returns true when a mark was
+// drawn (and the buffer was sent, so callers must return immediately).
+static bool drawAvailMarkBody(int idx) {
+  const char *label = modeAvailLabel(idx);
+  if (!label || !label[0]) return false;
+
+  const int bodyX = 0;
+  const int bodyY = TOP_BAR_HEIGHT;
+  const int bodyW = u8g2.getDisplayWidth();
+  const int bodyH = u8g2.getDisplayHeight() - TOP_BAR_HEIGHT - BOTTOM_STATUS_HEIGHT;
+
+  u8g2.setDrawColor(0);
+  u8g2.drawBox(bodyX, bodyY, bodyW, bodyH);
+  u8g2.setDrawColor(1);
+
+  char title[48];
+  safeCopyStr(title, label, sizeof(title));
+  u8g2.setFont(FONT_BIG);
+  if (u8g2.getStrWidth(title) > bodyW - 8) {
+    u8g2.setFont(FONT_SMALL);
+    if (u8g2.getStrWidth(title) > bodyW - 8) {
+      u8g2.setFont(FONT_TINY);
+      clipToWidth(title, bodyW - 8, FONT_TINY);
+    } else {
+      clipToWidth(title, bodyW - 8, FONT_SMALL);
+    }
+  }
+  int tw = u8g2.getStrWidth(title);
+  int tx = bodyX + (bodyW - tw) / 2;
+  int ty = bodyY + BODY_TOP_PADDING + (bodyH - BODY_TOP_PADDING) / 2 + 4;
+  u8g2.drawStr(tx, ty, title);
+
+  drawBottomStatus(statusMessage);
+  u8g2.sendBuffer();
+  return true;
+}
+
 // Show only the mode name centered in the body area (used while browsing modes).
 void drawModePreview(int previewIdx) {
   if (previewIdx < 0 || previewIdx >= MODE_COUNT) return;
@@ -138,6 +177,10 @@ void drawModePreview(int previewIdx) {
   u8g2.setDrawColor(0);
   u8g2.drawBox(bodyX, bodyY, bodyW, bodyH);
   u8g2.setDrawColor(1);
+
+  // 2026-09-15: mark COMING SOON / IN PROGRESS from car CAPS truth; also
+  // draws bottom status + sends buffer (mirrors the centered-title path).
+  if (drawAvailMarkBody(previewIdx)) return;
 
   const char *cmd = (previewIdx >= 0 && previewIdx < MODE_COUNT) ? MODE_CMDS[previewIdx] : nullptr;
 
@@ -197,6 +240,10 @@ void drawDashboard() {
     drawModePreview(previewModeIndex);
     return;
   }
+
+  // 2026-09-15: mark the ACTIVE mode when the car reports it COMING SOON /
+  // IN PROGRESS (CAPS per-car truth; preview path marks inside drawModePreview).
+  if (drawAvailMarkBody(modeIndex)) return;
 
   const char *cmd = (modeIndex >= 0 && modeIndex < MODE_COUNT) ? MODE_CMDS[modeIndex] : nullptr;
 

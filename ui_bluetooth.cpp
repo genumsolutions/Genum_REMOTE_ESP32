@@ -18,10 +18,11 @@ void drawBluetoothDashboard() {
   u8g2.drawBox(bodyX, bodyY, bodyW, bodyH);
   u8g2.setDrawColor(1);
 
-  // If preview active and preview is Bluetooth, show the mode name centered (consistent with other modes)
+  // If preview active and preview is Bluetooth (4WD4M), show the mode name
+  // centered (consistent with other modes). Legacy "BT" token also matched.
   if (previewModeIndex != -1 && previewModeIndex >= 0 && previewModeIndex < MODE_COUNT) {
     const char *cmd = MODE_CMDS[previewModeIndex];
-    if (cmd && strcmp(cmd, "BT") == 0) {
+    if (cmd && (strcmp(cmd, "4WD4M") == 0 || strcmp(cmd, "BT") == 0)) {
       char title[64];
       safeCopyStr(title, MODE_NAMES[previewModeIndex], sizeof(title));
       u8g2.setFont(FONT_BIG);

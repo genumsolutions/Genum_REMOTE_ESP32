@@ -512,6 +512,15 @@ void parseTelemetryLine(const char *line) {
     return;
   }
 
+  // CAPS;TOKEN:STATE;... — full per-car availability map announced by the
+  // cars' sendState() (2026-09-15, ModeAvail LIVE/WIP/CS per owner matrix).
+  if (strncasecmp(line, "CAPS", 4) == 0) {
+    applyCapsMap(line);
+    telemetryTimestamp = millis();
+    displayNeedsUpdate = true;
+    return;
+  }
+
   // Handle STATE messages first
   if (strncasecmp(line, "STATE;", 6) == 0 || strncasecmp(line, "STATE", 5) == 0) {
     char buf[256];

@@ -387,12 +387,12 @@ void sendModeByIndex(int idx) {
 }
 
 bool isModeAvailable(int idx) {
-  // R-10: COMING SOON now reflects CAR TRUTH — the paired car announces its
-  // stub modes on every STATE line (;CAP=STUB, registry-sourced). Until the
-  // car reports a token (or for cars without CAP support), the remote keeps
-  // its legacy availability table (BT/AUTO/2WD1M) so nothing regresses for
-  // older cars. The map resets on every fresh connect.
-  return !carSaysStub(idx);
+  // 2026-09-15 (owner decision): ALL modes stay selectable — NAV walks all 9
+  // and Select always confirms. Availability only drives the COMING SOON /
+  // IN PROGRESS mark (drawAvailMarkBody), so "available" here means "not
+  // pure COMING SOON" per the car's CAPS truth (legacy fallback otherwise).
+  if (idx < 0 || idx >= MODE_COUNT) return false;
+  return carAvailStatus(idx) != AVAIL_CS;
 }
 
 int clampInt(int v, int lo, int hi) {

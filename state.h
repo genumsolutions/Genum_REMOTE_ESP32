@@ -105,13 +105,29 @@ extern int previewModeIndex;
 
 // R-10: per-car stub truth from the paired car's STATE;...;CAP=STUB lines.
 // Indexed by MODE_CMDS[] index. Until the car reports (or for cars with no
-// CAP support), entries fall back to the remote's legacy availability table
-// (BT/AUTO/2WD1M available). Reset to defaults whenever a new connect starts.
+// CAP support), entries fall back to the remote's legacy availability table.
+// Reset to defaults whenever a new connect starts.
 extern bool carStubMap[9];
 extern bool carStubMapValid[9];
 void resetCarStubMap();
 void setCarStub(const char *modeToken, bool isStub);
 bool carSaysStub(int idx);
+
+// 2026-09-15 / CAPS: per-car availability is now THREE-state, matching the
+// cars' ModeAvail model (owner matrix for each car announced on every
+// sendState() via the CAPS;... line). The legacy CAP=STUB binary flag remains
+// for the current-token path; the CAPS map is authoritative per device.
+//   AVAIL_CS   -> mode registered but not functional (COMING SOON)
+//   AVAIL_WIP  -> in progress (IN PROGRESS)
+//   AVAIL_LIVE -> functional
+enum CarAvail { AVAIL_UNKNOWN = -1, AVAIL_CS = 0, AVAIL_WIP = 1, AVAIL_LIVE = 2 };
+extern int carAvailMap[9];
+extern bool carAvailMapValid[9];
+void setCarAvailModeToken(const char *modeToken, CarAvail avail);
+void applyCapsMap(const char *caps);
+CarAvail carAvailStatus(int idx);
+// Short mark label for idx: "COMING SOON", "IN PROGRESS", or "" (LIVE / unknown).
+const char *modeAvailLabel(int idx);
 
 // Send queue timing (queue storage itself lives in comms.cpp)
 extern unsigned long lastQueuedSendTime;

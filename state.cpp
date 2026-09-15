@@ -103,26 +103,36 @@ int previewModeIndex = -1;
 
 // --------------------------- R-10: car-truth stub map ---------------------------
 // The paired car announces stub modes on its STATE lines (;CAP=STUB — registry
-// sourced). Until a car reports a given token, the remote keeps its legacy
-// fallback (BT/AUTO/2WD1M treated available) so old cars and the pre-connect
-// UI behave exactly as before. Reset on every fresh connect.
+// sourced) and its FULL availability map on the CAPS;... line (2026-09-15,
+// ModeAvail LIVE/WIP/CS per the owner's per-car matrix). Until a car reports a
+// token, the remote keeps its legacy fallback. Reset on every fresh connect.
 static bool s_carStubMap[9] = {};
 static bool s_carStubMapValid[9] = {};
 bool carStubMap[9] = {};
 bool carStubMapValid[9] = {};
 
-// Legacy hard-coded availability (pre-R-10 isModeAvailable()): BT, AUTO, 2WD1M.
+// 2026-09-15: 3-state per-mode availability (CAPS=true source of truth).
+static int s_carAvailMap[9] = {};
+static bool s_carAvailMapValid[9] = {};
+int carAvailMap[9] = {};
+bool carAvailMapValid[9] = {};
+
+// Legacy hard-coded availability fallback (pre-R-10). With the owner's
+// allow-all + mark decision (2026-09-15) the fallback is: every mode default
+// available EXCEPT MANUAL (hard COMING SOON fleet-wide, app A-7 parity).
 static bool legacyModeAvailable(int idx) {
   if (idx < 0 || idx >= MODE_COUNT) return false;
   const char *cmd = MODE_CMDS[idx];
   if (!cmd) return false;
-  return strcmp(cmd, "4WD4M") == 0 || strcmp(cmd, "AUTO") == 0 || strcmp(cmd, "2WD1M") == 0;
+  return strcmp(cmd, "MAN") != 0;
 }
 
 void resetCarStubMap() {
   for (int i = 0; i < MODE_COUNT; ++i) {
     carStubMap[i] = false;
     carStubMapValid[i] = false;
+    carAvailMap[i] = AVAIL_UNKNOWN;
+    carAvailMapValid[i] = false;
   }
   displayNeedsUpdate = true;
 }
@@ -133,16 +143,86 @@ void setCarStub(const char *modeToken, bool isStub) {
     if (MODE_CMDS[i] && strcasecmp(MODE_CMDS[i], modeToken) == 0) {
       carStubMap[i] = isStub;
       carStubMapValid[i] = true;
+      carAvailMap[i] = isStub ? AVAIL_CS : AVAIL_LIVE;
+      carAvailMapValid[i] = true;
       displayNeedsUpdate = true;
       return;
     }
   }
 }
 
+// 2026-09-15: authoritative per-mode availability from CAPS (covers all 9).
+void setCarAvailModeToken(const char *modeToken, CarAvail avail) {
+  if (!modeToken || !modeToken[0]) return;
+  for (int i = 0; i < MODE_COUNT; ++i) {
+    if (MODE_CMDS[i] && strcasecmp(MODE_CMDS[i], modeToken) == 0) {
+      carAvailMap[i] = static_cast<int>(avail);
+      carAvailMapValid[i] = true;
+      // Keep the legacy binary map consistent for code paths that still read it.
+      carStubMap[i] = (avail != AVAIL_LIVE);
+      carStubMapValid[i] = true;
+      displayNeedsUpdate = true;
+      return;
+    }
+  }
+}
+
+// CAPS;TOKEN:STATE;TOKEN:STATE;... -> carAvailMap (see cars' buildCapsMap()).
+// Accepts ":" or "=" separators and a leading "CAPS" prefix if present.
+void applyCapsMap(const char *caps) {
+  if (!caps || !caps[0]) return;
+  const char *p = caps;
+  if (strncasecmp(p, "CAPS", 4) == 0) {
+    p += 4;
+    if (*p == ';' || *p == ':' || *p == ' ') ++p;
+  }
+  char buf[160];
+  strncpy(buf, p, sizeof(buf) - 1);
+  buf[sizeof(buf) - 1] = '\0';
+
+  char *saveptr = nullptr;
+  char *tok = strtok_r(buf, ";", &saveptr);
+  while (tok) {
+    char *sep = strchr(tok, ':');
+    if (!sep) sep = strchr(tok, '=');
+    if (sep) {
+      *sep = '\0';
+      char *token = tok;
+      char *state = sep + 1;
+      while (*state && isspace((unsigned char)*state)) ++state;
+      for (char *q = state; *q; ++q) *q = (char)toupper((unsigned char)*q);
+      CarAvail avail = AVAIL_CS;
+      if (strcmp(state, "LIVE") == 0) avail = AVAIL_LIVE;
+      else if (strcmp(state, "WIP") == 0) avail = AVAIL_WIP;
+      setCarAvailModeToken(token, avail);
+    } else if (strcasecmp(tok, "CAP") == 0) {
+      // CAP-shaped row (older firmware): current token only is sent on STATE.
+    }
+    tok = strtok_r(nullptr, ";", &saveptr);
+  }
+  displayNeedsUpdate = true;
+}
+
 bool carSaysStub(int idx) {
   if (idx < 0 || idx >= MODE_COUNT) return true; // out of range = treat unavailable
+  if (carAvailMapValid[idx]) return carAvailMap[idx] != AVAIL_LIVE;
   if (carStubMapValid[idx]) return carStubMap[idx];
   return !legacyModeAvailable(idx); // no car truth yet -> legacy fallback
+}
+
+CarAvail carAvailStatus(int idx) {
+  if (idx < 0 || idx >= MODE_COUNT) return AVAIL_CS;
+  if (carAvailMapValid[idx]) return static_cast<CarAvail>(carAvailMap[idx]);
+  if (carStubMapValid[idx]) return carStubMap[idx] ? AVAIL_CS : AVAIL_LIVE;
+  return legacyModeAvailable(idx) ? AVAIL_LIVE : AVAIL_CS;
+}
+
+const char *modeAvailLabel(int idx) {
+  switch (carAvailStatus(idx)) {
+    case AVAIL_CS:  return "COMING SOON...";
+    case AVAIL_WIP: return "IN PROGRESS";
+    default:        return "";
+  }
 }
 
 // Send queue flush cadence (queue storage lives in comms.cpp)

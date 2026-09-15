@@ -23,7 +23,7 @@ Two control surfaces exist for every car:
 |---|---|---|
 | **2WD1M car** | ✅ full | native target: signed SPD + SERVO + steer limit |
 | **Self-balance car** (`Genum_SELF_BALANCE_CAR`) | ✅ full | AUTO dashboard: PID/OUT/OFF tuning, `TEL;` live angle, calibration flow |
-| **Wireless car** (`Genum_WIRELESS_CAR`) | ✅ **verified R1 (2026-09-14)**: pairs (`WIRELESS CAR`), drives, all 9 tokens accepted, `STATE;` sync works, fast mode switching | car-side R1 defects (W-8..W-13 there) are car-local; remote-side follow-up = **R-10**: replace hardcoded `isModeAvailable()` (BT/AUTO/2WD1M) with car-truth stub flag (`CAP=STUB` on the car's `STATE;` line, car T-19) — the remote currently shows COMING SOON from its own table while the car independently claims modes are stubs |
+| **Wireless car** (`Genum_WIRELESS_CAR`) | ✅ **verified R1 (2026-09-14)**: pairs (`WIRELESS CAR`), drives, all 9 tokens accepted, `STATE;` sync works, fast mode switching | car-side R1 defects (W-8..W-13 there) are car-local; **R-10 (2026-09-15):** `isModeAvailable()` now reads the car's `CAPS;…` 3-state broadcast (`applyCapsMap`, per-token LIVE/WIP/CS cache, fallback live-table if the car omits CAPS); preview walks all 9 and Select always confirms; preview frames render IN PROGRESS/COMING SOON marks |
 | PATH / OBS_US / OBS_IR / MAN modes on any car | ❌ stubs | remote shows "COMING SOON" — matches car firmware today; R1 note: the car's own OLED had the same problem (W-8, car-side fix T-18) |
 | ESP_CLI / ESP_SER modes | ⚠️ token only | remote sends the token; actual web-client control lives in the app/site |
 

@@ -39,6 +39,14 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 
 ## Changelog
 
+- **2026-09-15 — v1.2.0 (unreleased, compile PASSED 86%):** fleet **allow-all/mark**
+  (owner decision): the remote now accepts **every** token — NAV preview walks all 9
+  modes and **Select always confirms** (no refusal); per-car availability truth
+  comes from the car's `CAPS;4WD4M:LIVE;…;2WD1M:CS` broadcast (start + on mode
+  change) parsed by `applyCapsMap()` into a 3-state per-token cache (fallback:
+  legacy live-table when the car omits CAPS; supersedes the v1.1.7 CAP=STUB-only
+  read), and the preview frames render **IN PROGRESS / COMING SOON** marks via
+  `drawAvailMarkBody`. Build **1,137,496 B (86%)** / RAM 47,196 B.
 - **2026-09-14 — R-9/R-8 (rolled into v1.2.0):** `config.h` gains `FW_LOG_LEVEL`
   (default 1) + `FW_LOG(...)` (always-on warnings/errors) and `FW_LOG_VERBOSE(...)`
   (level-2, `#if`-compiled-out so the strings never link). 30 Serial calls swept

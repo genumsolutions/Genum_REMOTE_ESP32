@@ -7,6 +7,14 @@
 
 ## Status snapshot (2026-09-14 — after wireless-car R1 + car P1c)
 
+> ✅ **FLEET ALLOW-ALL/MARK (2026-09-15):** remote v1.2.0 now parses the car's
+> `CAPS;4WD4M:LIVE;…;2WD1M:CS` broadcast (start + mode change) into a per-token
+> 3-state cache via `applyCapsMap()` (fallback live-table when car omits CAPS);
+> **mode preview walks all 9 tokens** (Select always confirms — no refusal), and
+> the preview frames render IN PROGRESS / COMING SOON marks via
+> `drawAvailMarkBody`. Compile PASSED: **1,137,496 B (86%)**. Device verification
+> folds into the combined FLASH-CHECKLIST session (Stage C EXTRA + R-10 rounds).
+
 > ⚠️ The remote source tree was deleted and re-added fresh on 2026-09-13 (owner reset).
 > Current code is the v1.1.2 baseline below. Its README changelog (v1.1.1/v1.1.2
 > notes) matches this source — verified 2026-09-13 (`esp_bt_gap_set_pin` in comms.cpp,
@@ -29,13 +37,13 @@
 
 | Item | Value |
 |---|---|
-| Firmware version | **v1.2.0 (compile PASSED 2026-09-14, 86%): 4WD4M wire token + display (X-8, permanent `BT` alias), ESP_SER Wi-Fi/AP display (R-12), metadata + vendor splash (R-14). v1.1.3–v1.1.7 marked RELEASED 2026-09-14 pending the combined device round (car R3 + app R10/R11/R12)** |
+| Firmware version | **v1.2.0 (compile PASSED 2026-09-15, 86%): 4WD4M wire token + display (X-8, permanent `BT` alias), ESP_SER Wi-Fi/AP display (R-12), metadata + vendor splash (R-14), fleet allow-all + 3-state `CAPS` marks (`applyCapsMap`/`drawAvailMarkBody`, preview walks all 9) — 1,137,496 B (R-9 + R-10 batch)** |
 | Role | Bluetooth SPP **master** remote; 2 joysticks + Select/Back + SH1106 OLED |
 | Modes offered | 9 (`MODE_CMDS[]`): 4WD4M (ex-BT, alias kept), ESP_SER, PATH, OBS_US, OBS_IR, MAN, AUTO, ESP_CLI, 2WD1M |
 | Primary pairing | 2WD1M car (signed `SPD` + `SERVO`); also drives BT/AUTO-capable cars incl. self-balance |
 | Safe behavior | safe-stop (`SPD0`+`SERVO90`) + queue clear on disconnect / stale telemetry; silent auto-reconnect ×4 then prompt; stale-telemetry UX: `TELEM STALE` warn at 5 s → `TELEM LOST - STOP` + safe-stop at 15 s (once per episode, R-5); warning is sticky — local UI actions cannot overwrite it until recovery/disconnect (v1.1.6) |
 | Persistence | Preferences ns `remote_cfg` (joystick calibration) + `remote` (PID, speed, mode, steer) |
-| Build | **1,136,688 B flash (86%) / 47,196 B RAM (14%)** — v1.2.0 + R-9, `arduino-cli compile --fqbn esp32:esp32:esp32` |
+| Build | **1,137,496 B flash (86%) / 47,196 B RAM (14%)** — v1.2.0 + R-9/R-10, `arduino-cli compile --fqbn esp32:esp32:esp32` |
 | Log gates | ✅ **R-9 (2026-09-14):** `FW_LOG_LEVEL`/`FW_LOG_VERBOSE` in config.h — 30 Serial calls swept, level-2 strings compile OUT (−1,224 B); full R-8 headroom analysis in CATALOG.md §6.1 |
 
 ## File map
