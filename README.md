@@ -34,7 +34,7 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 | Board       | ESP32 Dev Module (`esp32:esp32:esp32`, Arduino core 3.3.11)|
 | Language    | Arduino C++ (sketch + `.h`/`.cpp` modules)                 |
 | Libraries   | U8g2 (SH1106 OLED); BluetoothSerial + Preferences (ESP32 core) |
-| Last build  | 1,136,688 B flash (86%), 47,196 B RAM (14%) — compiles clean |
+| Last build  | 1,137,496 B flash (86%), 47,244 B RAM (14%) — compiles clean |
 | Build tool  | `arduino-cli compile --fqbn esp32:esp32:esp32`             |
 
 ## Changelog
@@ -46,7 +46,7 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
   change) parsed by `applyCapsMap()` into a 3-state per-token cache (fallback:
   legacy live-table when the car omits CAPS; supersedes the v1.1.7 CAP=STUB-only
   read), and the preview frames render **IN PROGRESS / COMING SOON** marks via
-  `drawAvailMarkBody`. Build **1,137,496 B (86%)** / RAM 47,196 B.
+  `drawAvailMarkBody`. Build **1,137,496 B (86%)** / RAM 47,244 B.
 - **2026-09-14 — R-9/R-8 (rolled into v1.2.0):** `config.h` gains `FW_LOG_LEVEL`
   (default 1) + `FW_LOG(...)` (always-on warnings/errors) and `FW_LOG_VERBOSE(...)`
   (level-2, `#if`-compiled-out so the strings never link). 30 Serial calls swept
