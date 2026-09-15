@@ -39,6 +39,11 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 
 ## Changelog
 
+- **2026-09-15 (v2; R-13 — car IP on the ESP_SER dashboard):** `comms.cpp` parses
+  the new `IP=` key on STATE lines into `carWifiIp` (v1.5.0 wireless cars announce
+  their station IP or the `192.168.4.1` AP fallback); the ESP_SER dashboard's third
+  line now shows **`IP: <address>`** (falling back to the old "WiFi: joined router /
+  fallback AP" summary for pre-v1.5.0 cars). Build **1,137,572 B (86%)** / RAM 47,276 B.
 - **2026-09-15 — v1.2.0 (unreleased, compile PASSED 86%):** fleet **allow-all/mark**
   (owner decision): the remote now accepts **every** token — NAV preview walks all 9
   modes and **Select always confirms** (no refusal); per-car availability truth

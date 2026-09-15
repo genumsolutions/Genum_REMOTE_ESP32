@@ -579,6 +579,12 @@ void parseTelemetryLine(const char *line) {
         strncpy(carWifiAp, v, sizeof(carWifiAp) - 1);
         carWifiAp[sizeof(carWifiAp) - 1] = '\0';
         displayNeedsUpdate = true;
+      } else if (strcmp(k, "IP") == 0) {
+        // R-13: the car's live reachable IP (station IP or AP fallback),
+        // shown on the ESP_SER dashboard.
+        strncpy(carWifiIp, v, sizeof(carWifiIp) - 1);
+        carWifiIp[sizeof(carWifiIp) - 1] = '\0';
+        displayNeedsUpdate = true;
       }
     }
 

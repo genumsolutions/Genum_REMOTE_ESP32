@@ -71,6 +71,9 @@ char statusMessage[64] = "";
 // webserver-mode cars; SSID never includes the password). Empty = unknown.
 char carWifiSsid[36] = "";
 char carWifiAp[36] = "";
+// R-13: car's live reachable IP (STATE key IP= from v1.5.0 webserver-mode
+// cars: station IP when joined, else the AP fallback 192.168.4.1).
+char carWifiIp[36] = "";
 bool comingSoonFlag = false;
 // R-5 follow-up: sticky-status lock. Non-empty while comms owns the status
 // bar with a safety message (TELEM STALE / TELEM LOST - STOP); plain

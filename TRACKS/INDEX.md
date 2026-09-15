@@ -37,7 +37,7 @@
 
 | Item | Value |
 |---|---|
-| Firmware version | **v1.2.0 (compile PASSED 2026-09-15, 86%): 4WD4M wire token + display (X-8, permanent `BT` alias), ESP_SER Wi-Fi/AP display (R-12), metadata + vendor splash (R-14), fleet allow-all + 3-state `CAPS` marks (`applyCapsMap`/`drawAvailMarkBody`, preview walks all 9) — 1,137,496 B (R-9 + R-10 batch)** |
+| Firmware version | **v1.2.0 (compile PASSED 2026-09-15, 86%): 4WD4M wire token + display (X-8, permanent `BT` alias), ESP_SER Wi-Fi/AP display (R-12), ESP_SER `IP:` dashboard line from STATE `IP=` (R-13, `carWifiIp`), metadata + vendor splash (R-14), fleet allow-all + 3-state `CAPS` marks (`applyCapsMap`/`drawAvailMarkBody`, preview walks all 9) — 1,137,572 B (R-9 + R-10 + R-13 batch)** |
 | Role | Bluetooth SPP **master** remote; 2 joysticks + Select/Back + SH1106 OLED |
 | Modes offered | 9 (`MODE_CMDS[]`): 4WD4M (ex-BT, alias kept), ESP_SER, PATH, OBS_US, OBS_IR, MAN, AUTO, ESP_CLI, 2WD1M |
 | Primary pairing | 2WD1M car (signed `SPD` + `SERVO`); also drives BT/AUTO-capable cars incl. self-balance |

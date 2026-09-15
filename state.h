@@ -80,6 +80,9 @@ extern const unsigned long ADJUST_INTERVAL_MS;
 // R-12: car WiFi truth for the ESP_SER dashboard (from STATE SSID=/AP= keys).
 extern char carWifiSsid[36];
 extern char carWifiAp[36];
+// R-13: the car's live reachable IP (`;IP=` on STATE lines, v1.5.0 cars) —
+// shown on the ESP_SER dashboard so the user can open the car's page / WS.
+extern char carWifiIp[36];
 
 // --------------------------- Status ---------------------------
 extern char statusMessage[64];

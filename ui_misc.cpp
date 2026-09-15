@@ -267,7 +267,13 @@ void drawDashboard() {
     snprintf(line, sizeof(line), "AP: %s", carWifiAp[0] ? carWifiAp : "(not started)");
     u8g2.drawStr(bodyX + 6, ty, line);
     ty += 14;
-    snprintf(line, sizeof(line), carWifiSsid[0] ? "WiFi: joined router" : "WiFi: fallback AP");
+    // R-13: live reachable IP when the car announced one (v1.5.0 `;IP=`),
+    // else keep the WiFi-joined/AP state summary as before.
+    if (carWifiIp[0]) {
+      snprintf(line, sizeof(line), "IP: %s", carWifiIp);
+    } else {
+      snprintf(line, sizeof(line), carWifiSsid[0] ? "WiFi: joined router" : "WiFi: fallback AP");
+    }
     u8g2.drawStr(bodyX + 6, ty, line);
   } else {
     // Render centered title for other non-dashboard modes

@@ -78,6 +78,12 @@
       `Wi-Fi: <ssid> · AP:<name>@<ip>` so the car-hosted page's network + broadcast id
       are visible without the app. Device gate: pair with car v1.5.0 → ESP_SER frame
       shows the live SSID (or fallback AP) immediately on mode entry.
+- [x] **R-16 · ESP_SER live IP line (pair with car R-13)** ✅ implemented 2026-09-15
+      (remote v1.2.0, compile PASSED 86%) — car v1.5.0 STATE lines now also carry
+      `IP=<station|192.168.4.1>`; comms.cpp parses it into `carWifiIp[36]` (state.cpp/h);
+      the ESP_SER dashboard frame's third line shows `IP: <addr>` when known, else the
+      old `Wi-Fi: <ssid> · AP:<name>@<ip>` summary. Device gate: pair with car v1.5.0 →
+      ESP_SER frame shows the LIVE reachable IP (AP fallback shows 192.168.4.1).
 - [x] **R-13 · Rename "BLUETOOTH" display → "4WD4M" (half of X-6)** ✅ implemented
       2026-09-14 (remote v1.2.0) — `MODE_NAMES[0]` → `4WD4M`. Executed together with
       the full X-8 token rename (R-15) + car T-30/T-32 + app catalog in one session.
