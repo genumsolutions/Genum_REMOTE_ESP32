@@ -5,7 +5,15 @@
 > (The remote's own code docs stay in its `README.md` + `ui.md`; this folder tracks
 > *work*, not usage.)
 
-## Status snapshot (2026-09-14 — after wireless-car R1 + car P1c)
+## Status snapshot (2026-09-16 — after device-round-4 push)
+
+> 🔁 **ROUND-4 (2026-09-16) — R-26/R-27 IMPLEMENTED + pushed** (`7f2a05b`, v1.4.0,
+> compile **1,141,644 B / 87% RAM 47,276 B**). R-26: ESP_CLI/ESP_SER no longer flash a
+> COMING SOON availability mark — their frame IS their status (kills the pre-CAPS flash).
+> R-27: greeting name `Esp32 Remote`. No protocol changes; parked non-web modes keep their
+> COMING SOON / WORK IN PROGRESS marks. Run sheet + failsafe note:
+> `guide/DEVICE-ROUND-4-2026-09-16.md`; verify R-26a/R-27a. Older snapshot facts below
+> still hold.
 
 > ✅ **FLEET ALLOW-ALL/MARK (2026-09-15):** remote v1.2.0 now parses the car's
 > `CAPS;4WD4M:LIVE;…;2WD1M:CS` broadcast (start + mode change) into a per-token
@@ -37,13 +45,13 @@
 
 | Item | Value |
 |---|---|
-| Firmware version | **v1.2.0 (compile PASSED 2026-09-15, 86%): 4WD4M wire token + display (X-8, permanent `BT` alias), ESP_SER Wi-Fi/AP display (R-12), ESP_SER `IP:` dashboard line from STATE `IP=` (R-13, `carWifiIp`), metadata + vendor splash (R-14), fleet allow-all + 3-state `CAPS` marks (`applyCapsMap`/`drawAvailMarkBody`, preview walks all 9) — 1,137,572 B (R-9 + R-10 + R-13 batch)** |
+| Firmware version | **v1.4.0 (ROUND-4, compile PASSED 2026-09-16, 87%):** + R-26 web modes skip the availability mark (no ESP_CLI COMING SOON flash) · R-27 greeting `Esp32 Remote` — **1,141,644 B (R-22..R-25 round-3 on top of the v1.3.0 baseline below)** |
 | Role | Bluetooth SPP **master** remote; 2 joysticks + Select/Back + SH1106 OLED |
 | Modes offered | 9 (`MODE_CMDS[]`): 4WD4M (ex-BT, alias kept), ESP_SER, PATH, OBS_US, OBS_IR, MAN, AUTO, ESP_CLI, 2WD1M |
 | Primary pairing | 2WD1M car (signed `SPD` + `SERVO`); also drives BT/AUTO-capable cars incl. self-balance |
 | Safe behavior | safe-stop (`SPD0`+`SERVO90`) + queue clear on disconnect / stale telemetry; silent auto-reconnect ×4 then prompt; stale-telemetry UX: `TELEM STALE` warn at 5 s → `TELEM LOST - STOP` + safe-stop at 15 s (once per episode, R-5); warning is sticky — local UI actions cannot overwrite it until recovery/disconnect (v1.1.6) |
 | Persistence | Preferences ns `remote_cfg` (joystick calibration) + `remote` (PID, speed, mode, steer) |
-| Build | **1,141,616 B flash (87%) / 47,276 B RAM (14%)** — v1.3.0 + R-22..R-25 (device-round-3: fleet-bold mark cascade + car-CAPS-driven marks, identity/metadata + vendor splash, web-mode dashboard fit + SSID/AP/IP font-down, held-pending-mode resend), `arduino-cli compile --fqbn esp32:esp32:esp32` |
+| Build | **1,141,644 B flash (87%) / 47,276 B RAM (14%)** — v1.4.0 + R-26/R-27 (device-round-4: web modes skip the availability mark; greeting `Esp32 Remote`), `arduino-cli compile --fqbn esp32:esp32:esp32` |
 | Log gates | ✅ **R-9 (2026-09-14):** `FW_LOG_LEVEL`/`FW_LOG_VERBOSE` in config.h — 30 Serial calls swept, level-2 strings compile OUT (−1,224 B); full R-8 headroom analysis in CATALOG.md §6.1 |
 
 ## File map
