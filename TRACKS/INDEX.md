@@ -19,6 +19,7 @@
 > self-balance **v1.2.1** (greeting), app **2.0.6 OTA** (RouterPanel gating, saved-net
 > persistence, layout band, theme toggle; rolls round-5+6). Run sheet + failsafe:
 > `guide/DEVICE-ROUND-6-2026-09-17.md`; owner flash + verify R-33a..R-33d pending.
+> Commit `2f7f0ce` (pushed, `main`).
 
 > 🔁 **ROUND-5 (2026-09-16, IMPLEMENTED — v1.5.0, compile **1,145,360 B/87% REMAIN
 > RAM 47,412 B**)** fixes the owner's 2WD1M-revert (R-28 root cause: stale per-car
