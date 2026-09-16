@@ -1,7 +1,7 @@
 # TODO — Genum_REMOTE_ESP32
 
-> 🔁 **ROUND-4 HANDOFF (2026-09-16):** R-26/R-27 IMPLEMENTED + pushed (v1.4.0,
-> compile 1,141,644 B/87%). Run sheet + failsafe note: `guide/DEVICE-ROUND-4-2026-09-16.md`.
+> 🔁 **ROUND-4 HANDOFF (2026-09-16):** R-26/R-27 IMPLEMENTED + pushed (`7f2a05b`,
+> v1.4.0, compile 1,141,644 B/87%). Run sheet + failsafe note: `guide/DEVICE-ROUND-4-2026-09-16.md`.
 > Remaining: owner flash + device verify (R-26a/R-27a). Scope:
 > ESP_CLI/ESP_SER no longer flash a COMING SOON availability mark (their frame IS
 > their status), greeting name → `Esp32 Remote`. NO protocol changes; parked
