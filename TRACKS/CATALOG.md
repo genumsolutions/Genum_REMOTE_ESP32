@@ -61,7 +61,7 @@ Timing: `DRIVE_RESEND_MS` 30, `QUEUE_INTERVAL_MS` 50, `TELEMETRY_FRESH_MS` 5000,
 |---|---|
 | Board / core | `esp32:esp32:esp32`, Arduino core 3.3.11 |
 | Libraries | U8g2; BluetoothSerial + Preferences (core) |
-| Last build | **1,145,360 B flash (87%) / 47,412 B RAM (14%)** — v1.5.0 + R-28..R-32 (device-round-5: 2WD1M-revert root cause fixed — `restoreCarMemory()` no longer restores mode, marks re-enabled so ESP_CLI shows WORK IN PROGRESS, greeting autofit, saved-networks cache + SW menu via `NETW;`/`ROUTERS;USE`), arduino-cli 1.5.1 + core 3.3.11 (2026-09-16) |
+| Last build | **1,145,960 B flash (87%) / 47,428 B RAM (14%)** — v1.5.1 + R-33 (device-round-6: bounded mode-change window — stale in-flight `STATE;MODE=` echo skipped while pending, bounded resend 3×/700 ms, `MODE_CHANGE_GRACE_MS` 2500 ms timeout + matching `UNKNOWN_MODE` NACK revert; `savePersistentState()` persists user intent only), arduino-cli 1.5.1 + core 3.3.11 (2026-09-17) |
 | Command | `arduino-cli compile --fqbn esp32:esp32:esp32`; owner flashes via Arduino IDE (guide F-19) |
 
 ### 6.1 R-8 · Flash headroom analysis (2026-09-14)

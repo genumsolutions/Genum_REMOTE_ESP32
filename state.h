@@ -177,6 +177,34 @@ void savePersistentState();
 void setPairedCarMac(const uint8_t mac[6]);
 void restoreCarMemory();
 
+// --------------------------- R-33: in-flight mode-change grace window ---------------------------
+// When the user commits a mode (Select on the top-bar MODE field) the remote
+// shows the new mode and sends the token fire-and-forget. The car's next STATE
+// echo can still be the OLD mode for a frame (token dropped / SPP flap / NACK),
+// and mirroring that stale echo is what flipped the display back (round-6 bug).
+// While the window is active the remote:
+//   - does NOT mirror an echo equal to the pre-change mode (no flip-back),
+//   - re-sends the held token up to MODE_CHANGE_MAX_SENDS times,
+//   - adopts the echo the moment it differs from the pre-change mode,
+//   - on grace timeout or a matching UNKNOWN_MODE NACK, reverts to car truth.
+// R-9 car-truth is preserved: this only delays/stabilizes the MIRROR, it never
+// delays or blocks the 2 s safe-stop / stale-telemetry machinery.
+extern bool modeChangeActive;
+extern int modeChangeSentIdx;
+extern int modeChangePreIdx;
+extern unsigned long modeChangeStartMs;
+extern unsigned long modeChangeLastSendMs;
+extern int modeChangeSends;
+// Start (or restart) the in-flight window. newIdx = mode the user committed
+// (already displayed), preIdx = modeIndex at commit time (pre-mirror truth).
+void beginModeChange(int newIdx, int preIdx);
+// Called every main-loop tick: drives the retry timer and the grace-timeout
+// revert. Cheap no-op when no change is in flight.
+void serviceModeChange();
+// Abort the window WITHOUT reverting the display (used for explicit failures
+// like a matching UNKNOWN_MODE NACK, where the caller already knows car truth).
+void abortModeChange();
+
 // --------------------------- Remote state sync API ---------------------------
 // Apply authoritative state received from the car.
 // modeToken: canonical token string (e.g., "BT", "2WD1M", "AUTO") or nullptr to skip.

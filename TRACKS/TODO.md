@@ -1,5 +1,13 @@
 # TODO — Genum_REMOTE_ESP32
 
+> 🔁 **ROUND-6 HANDOFF (2026-09-17, IMPLEMENTED — v1.5.1):** R-33 done (bounded
+> mode-change window in `state.cpp` + `comms.cpp` NACK abort + `.ino` commit/service
+> calls); compile **1,145,960 B/87% (RAM 47,428 B)**. Run sheet + failsafe:
+> `guide/DEVICE-ROUND-6-2026-09-17.md` (incl. §6 failsafe note + FAILSAFE.md R-9).
+> Remaining: owner flash + device verify (R-33a..R-33d). Scope: user-commit-only
+> mode persistence; stale in-flight echo never rewrites the mode; timeout/NACK reverts
+> to the previous mode.
+
 > 🔁 **ROUND-5 HANDOFF (2026-09-16, IMPLEMENTED — v1.5.0):** R-28..R-32 done; compile
 > **1,145,360 B/87% (RAM 47,412 B)**. Run sheet + failsafe: `guide/DEVICE-ROUND-5-2026-09-16.md`
 > (incl. §6 failsafe note + F-27/F-28 + FAILSAFE.md R-9/R-10). Remaining: owner flash +

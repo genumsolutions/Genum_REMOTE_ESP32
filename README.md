@@ -34,10 +34,27 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 | Board       | ESP32 Dev Module (`esp32:esp32:esp32`, Arduino core 3.3.11)|
 | Language    | Arduino C++ (sketch + `.h`/`.cpp` modules)                 |
 | Libraries   | U8g2 (SH1106 OLED); BluetoothSerial + Preferences (ESP32 core) |
-| Last build  | 1,141,644 B flash (87%), 47,276 B RAM (14%) — compiles clean |
+| Last build  | 1,145,960 B flash (87%), 47,428 B RAM (14%) — compiles clean |
 | Build tool  | `arduino-cli compile --fqbn esp32:esp32:esp32`             |
 
 ## Changelog
+
+### 2026-09-17 — device-round-6 (v1.5.1, R-33)
+
+> Run sheet + failsafe note: `guide/DEVICE-ROUND-6-2026-09-17.md` (FAILSAFE R-1/R-8/R-9
+> hold). No protocol change, no drive-path change.
+
+- **R-33 · bounded mode-change window (user-commit-only persistence):** committing a
+  mode now calls `beginModeChange(sentIdx, preIdx)`; `serviceModeChange()` (run each
+  loop) resends the token up to 3× at 700 ms after a 600 ms lead-in. The mirror in
+  `applyRemoteState()` **skips echoes equal to the pre-change index while the window is
+  pending** (that stale in-flight `STATE;MODE=` was silently rewriting and persisting
+  the old mode) and **adopts + clears** on any changed echo — car truth always wins
+  (R-9). If no confirming echo arrives within `MODE_CHANGE_GRACE_MS` (2500 ms), or the
+  car replies `UNKNOWN_MODE;ARG=<token>`, `abortModeChange()` reverts to the previous
+  mode, saves, and shows "Mode change failed" (NACK keeps the car-stub status). The
+  held-token path (R-25) still parks/delivers the token on reconnect; the R-8
+  drive-token whitelist is untouched.
 
 ### 2026-09-16 — device-round-5 (v1.5.0, R-28..R-32)
 

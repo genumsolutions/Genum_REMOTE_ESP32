@@ -70,6 +70,18 @@ never send drive letters, and it must never reset the safe-stop path. Passwords 
 stored on the remote — only names; switching uses the car's stored pair. The SW edge
 keeps its AUTO-calibration role whenever a network-capable car is NOT linked.
 
+### R-11 · A mode only changes on user commit or confirming car truth (round-6, R-33)
+`modeIndex` may change only via (a) `beginModeChange()` on an explicit user Select,
+(b) a matching confirming `STATE;MODE=` echo, or (c) the explicit revert in
+`abortModeChange()` (grace timeout `MODE_CHANGE_GRACE_MS` or a matching
+`UNKNOWN_MODE;ARG=<token>` NACK). While a change window is pending, an echo equal to
+`modeChangePreIdx` is the stale in-flight value and must be SKIPPED — never adopted.
+`savePersistentState()` must therefore persist user intent only, never a racing echo.
+This bounds R-9: car truth wins once it *changes*, but a stale pre-change echo cannot
+rewrite the mode or the persisted `lastMode`/`pM` values. The window may revert the
+displayed mode but must never emit a drive command, delay safe-stop, or widen R-8's
+held-token whitelist.
+
 ## Verification matrix (hardware, before closing a milestone)
 
 | # | Check | Pass criteria |

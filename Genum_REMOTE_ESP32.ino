@@ -424,7 +424,10 @@ void loop() {
                 // lets the driver toggle to ANY mode (even COMING SOON ones).
                 // The car accepts every token and gates drive by its registry;
                 // unavailable modes simply show COMING SOON on both screens.
+                // R-33: arm the in-flight grace window BEFORE the send so stale
+                // pre-change echoes can't mirror the display back (round-6 fix).
                 clearSendQueue();
+                beginModeChange(previewModeIndex, modeIndex);
                 sendModeImmediate(previewModeIndex);
                 modeIndex = previewModeIndex;
                 previewModeIndex = -1;
@@ -542,6 +545,10 @@ void loop() {
         }
 
         processDriveForCurrentMode();
+
+        // R-33: bounded re-send / grace-timeout handling for the in-flight
+        // mode change (cheap no-op when nothing is pending).
+        serviceModeChange();
 
         if (millis() - lastQueuedSendTime >= QUEUE_INTERVAL_MS) {
           flushSendQueue();

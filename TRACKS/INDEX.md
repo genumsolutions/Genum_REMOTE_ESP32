@@ -5,7 +5,20 @@
 > (The remote's own code docs stay in its `README.md` + `ui.md`; this folder tracks
 > *work*, not usage.)
 
-## Status snapshot (2026-09-16 — after device-round-4 push)
+## Status snapshot (2026-09-17 — after device-round-6 code)
+
+> 🔁 **ROUND-6 (2026-09-17, IMPLEMENTED — v1.5.1, compile **1,145,960 B/87%
+> RAM 47,428 B**)** makes the mode flip robust (R-33): a bounded mode-change window
+> (`beginModeChange`/`serviceModeChange`/`abortModeChange`) skips the stale in-flight
+> `STATE;MODE=` echo, resends the token (3× / 700 ms) and, on grace timeout
+> (`2500 ms`) or a matching `UNKNOWN_MODE` NACK, reverts to the pre-change index with
+> a "Mode change failed" status + save. The mirror in `applyRemoteState()` now only
+> adopts a **changed** echo — **`savePersistentState()` persists user intent, never a
+> racing echo**. No drive-path/failsafe change (R-1/R-8/R-9 hold). Round-6 fleet
+> numbers: wireless **v1.7.2** (web flicker/data/labels + greeting), 2WD1M **v1.0.3** /
+> self-balance **v1.2.1** (greeting), app **2.0.6 OTA** (RouterPanel gating, saved-net
+> persistence, layout band, theme toggle; rolls round-5+6). Run sheet + failsafe:
+> `guide/DEVICE-ROUND-6-2026-09-17.md`; owner flash + verify R-33a..R-33d pending.
 
 > 🔁 **ROUND-5 (2026-09-16, IMPLEMENTED — v1.5.0, compile **1,145,360 B/87% REMAIN
 > RAM 47,412 B**)** fixes the owner's 2WD1M-revert (R-28 root cause: stale per-car
@@ -56,13 +69,13 @@
 
 | Item | Value |
 |---|---|
-| Firmware version | **v1.4.0 (ROUND-4, compile PASSED 2026-09-16, 87%):** + R-26 web modes skip the availability mark (no ESP_CLI COMING SOON flash) · R-27 greeting `Esp32 Remote` — **1,141,644 B (R-22..R-25 round-3 on top of the v1.3.0 baseline below)** |
+| Firmware version | **v1.5.1 (ROUND-6, compile PASSED 2026-09-17, 87% / RAM 47,428 B):** + R-33 bounded mode-change window (grace-skip stale echo, bounded resend, timeout/NACK revert; user-commit-only persistence) — **1,145,960 B (R-28..R-32 round-5 on top of the v1.3.0 baseline below)** |
 | Role | Bluetooth SPP **master** remote; 2 joysticks + Select/Back + SH1106 OLED |
 | Modes offered | 9 (`MODE_CMDS[]`): 4WD4M (ex-BT, alias kept), ESP_SER, PATH, OBS_US, OBS_IR, MAN, AUTO, ESP_CLI, 2WD1M |
 | Primary pairing | 2WD1M car (signed `SPD` + `SERVO`); also drives BT/AUTO-capable cars incl. self-balance |
 | Safe behavior | safe-stop (`SPD0`+`SERVO90`) + queue clear on disconnect / stale telemetry; silent auto-reconnect ×4 then prompt; stale-telemetry UX: `TELEM STALE` warn at 5 s → `TELEM LOST - STOP` + safe-stop at 15 s (once per episode, R-5); warning is sticky — local UI actions cannot overwrite it until recovery/disconnect (v1.1.6) |
 | Persistence | Preferences ns `remote_cfg` (joystick calibration) + `remote` (PID, speed, mode, steer) |
-| Build | **1,141,644 B flash (87%) / 47,276 B RAM (14%)** — v1.4.0 + R-26/R-27 (device-round-4: web modes skip the availability mark; greeting `Esp32 Remote`), `arduino-cli compile --fqbn esp32:esp32:esp32` |
+| Build | **1,145,960 B flash (87%) / 47,428 B RAM (14%)** — v1.5.1 + R-33 (device-round-6: bounded mode-change window, stale-echo skip, timeout/NACK revert), `arduino-cli compile --fqbn esp32:esp32:esp32` |
 | Log gates | ✅ **R-9 (2026-09-14):** `FW_LOG_LEVEL`/`FW_LOG_VERBOSE` in config.h — 30 Serial calls swept, level-2 strings compile OUT (−1,224 B); full R-8 headroom analysis in CATALOG.md §6.1 |
 
 ## File map

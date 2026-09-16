@@ -534,6 +534,21 @@ void parseTelemetryLine(const char *line) {
       }
     }
     if (strcasecmp(err, "UNKNOWN_MODE") == 0 && arg[0]) {
+      // R-33: if this NACK answers OUR in-flight mode token, close the grace
+      // window and let car truth win (revert to the pre-change mode — the car
+      // rejected the token outright, it will never become available here).
+      if (modeChangeActive && modeChangeSentIdx >= 0) {
+        const char *reqTok = MODE_CMDS[modeChangeSentIdx];
+        if (reqTok && strcasecmp(reqTok, arg) == 0) {
+          int revertIdx = modeChangePreIdx;
+          abortModeChange();
+          if (revertIdx >= 0 && revertIdx < MODE_COUNT && modeIndex != revertIdx) {
+            modeIndex = revertIdx;
+            savePersistentState();
+            displayNeedsUpdate = true;
+          }
+        }
+      }
       setCarStub(arg, true); // car truth: unknown token == never available here
       setStatus("Not supported by car");
       Serial.printf("[COMMS] NACK: UNKNOWN_MODE for '%s'\n", arg);

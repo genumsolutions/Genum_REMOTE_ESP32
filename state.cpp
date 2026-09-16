@@ -5,6 +5,7 @@
 
 #include "state.h"
 #include "ui.h"
+#include "comms.h" // sendModeImmediate() for the R-33 in-flight mode-change retry
 #include <string.h>
 
 // Include Preferences only when compiling for ESP32
@@ -108,6 +109,21 @@ const char *MODE_CMDS[] = { "4WD4M", "ESP_SER", "PATH", "OBS_US", "OBS_IR", "MAN
 const int MODE_COUNT = 9;
 int modeIndex = 0;
 int previewModeIndex = -1;
+
+// --------------------------- R-33: in-flight mode-change window state ---------------------------
+bool modeChangeActive = false;
+int modeChangeSentIdx = -1;
+int modeChangePreIdx = -1;
+unsigned long modeChangeStartMs = 0;
+unsigned long modeChangeLastSendMs = 0;
+int modeChangeSends = 0;
+// The car echoes STATE every ~1 s and token turnaround is near-immediate, so a
+// 2.5 s grace covers 2 stale echoes plus retries; committing re-sends the token
+// up to 3 times ~700 ms apart before falling back to car truth.
+static const unsigned long MODE_CHANGE_GRACE_MS   = 2500UL;
+static const unsigned long MODE_CHANGE_RETRY_MS   = 700UL;
+static const int           MODE_CHANGE_MAX_SENDS  = 3;
+static const unsigned long MODE_CHANGE_FIRST_DELAY_MS = 600UL; // longer first wait: give the healthy echo time
 
 // --------------------------- R-10: car-truth stub map ---------------------------
 // The paired car announces stub modes on its STATE lines (;CAP=STUB — registry
@@ -587,6 +603,55 @@ static bool isAllowedDriveStatusRemote(const char* s) {
   return false;
 }
 
+// --------------------------- R-33: in-flight mode-change window ---------------------------
+// See the state.h block comment. beginModeChange() is called from the Select
+// commit path right before the token send; serviceModeChange() every loop tick.
+
+void beginModeChange(int newIdx, int preIdx) {
+  modeChangeActive = true;
+  modeChangeSentIdx = newIdx;
+  modeChangePreIdx = preIdx;
+  modeChangeStartMs = millis();
+  modeChangeLastSendMs = modeChangeStartMs; // first send happens right after commit
+  modeChangeSends = 1;
+}
+
+void abortModeChange() {
+  modeChangeActive = false;
+  modeChangeSentIdx = -1;
+  modeChangePreIdx = -1;
+}
+
+void serviceModeChange() {
+  if (!modeChangeActive) return;
+  unsigned long now = millis();
+
+  // Bounded retry: re-send the held token if the car keeps echoing the old mode.
+  // (If BT is momentarily down, sendModeImmediate() parks it in the R-25 held
+  // slot and flushSendQueue() delivers it the moment the link is back.)
+  unsigned long waitMs = (modeChangeSends <= 1) ? MODE_CHANGE_FIRST_DELAY_MS : MODE_CHANGE_RETRY_MS;
+  if (modeChangeSends < MODE_CHANGE_MAX_SENDS &&
+      (now - modeChangeLastSendMs) >= waitMs) {
+    sendModeImmediate(modeChangeSentIdx);
+    modeChangeSends++;
+    modeChangeLastSendMs = now;
+    return;
+  }
+
+  // Grace timeout: the car never adopted the requested mode (or never echoed a
+  // change). Fall back to car truth — the car stayed on the pre-change mode —
+  // and tell the driver the change did not take.
+  if ((now - modeChangeStartMs) >= MODE_CHANGE_GRACE_MS) {
+    if (modeIndex != modeChangePreIdx) {
+      modeIndex = modeChangePreIdx;
+      setStatus("Mode change failed");
+      savePersistentState();
+      displayNeedsUpdate = true;
+    }
+    abortModeChange();
+  }
+}
+
 // applyRemoteState: authoritative update from car
 // modeToken: canonical token string (e.g., "BT", "2WD1M", "AUTO") or nullptr to skip.
 // spd: -1 to skip, otherwise the absolute speed value the car echoes.
@@ -595,13 +660,30 @@ static bool isAllowedDriveStatusRemote(const char* s) {
 void applyRemoteState(const char *modeToken, int spd, const int *trimPtr, const char *status) {
   bool changed = false;
 
-  // Mode: apply authoritative mode from car (always mirror)
+  // Mode: apply authoritative mode from car. While an in-flight mode change is
+  // pending (R-33), an echo of the PRE-CHANGE mode is a stale frame — mirroring
+  // it is what flipped the display back to 2WD1M. Skip the mirror for that
+  // echo; adopt the moment the mode actually moves (usually the requested one).
   if (modeToken) {
     int mIdx = mapTokenToModeIndex(modeToken);
     if (mIdx >= 0 && mIdx < MODE_COUNT) {
-      if (modeIndex != mIdx) {
-        modeIndex = mIdx;
-        changed = true;
+      if (modeChangeActive) {
+        if (mIdx == modeChangePreIdx) {
+          // stale echo of the old mode — keep showing the user's selection
+        } else {
+          modeChangeActive = false;
+          modeChangeSentIdx = -1;
+          modeChangePreIdx = -1;
+          if (modeIndex != mIdx) {
+            modeIndex = mIdx;
+            changed = true;
+          }
+        }
+      } else {
+        if (modeIndex != mIdx) {
+          modeIndex = mIdx;
+          changed = true;
+        }
       }
     } else {
       // Unknown token: ignore but notify
