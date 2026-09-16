@@ -52,6 +52,24 @@ R-1) and are NEVER held. A held widget can therefore only change the car's MODE,
 resume motion. New code must not widen this: any future "held command" must be
 whitelisted to mode/system tokens, with the drive/stall semantics reviewed in `FAILSAFES.md`.
 
+### R-9 · Car truth always wins after a link-up (round-5, R-28)
+`restoreCarMemory()` restores SPEED/STEER only — it must NEVER overwrite the live
+`modeIndex` again. The mode is car-authoritative: `STATE;MODE=…` arrives milliseconds
+after the connect edge (plus `REQ_STATE`), and the remote mirrors it via
+`applyRemoteState()`. This is the root-cause fix for the round-5 2WD1M revert (guide
+F-27): the old behaviour re-applied a stale per-car cached mode (`pM:<mac>`, refreshed
+behind a 1 s debounce) on EVERY BT reconnect edge, flipping the remote back to 2WD1M
+while the car stayed put. New code must not re-introduce remote-NVS-over-car-truth for
+any mode/state; per-car memory is UX continuity (speed/steer), never mode authority.
+
+### R-10 · SW-network menu sends system tokens only (round-5, R-32)
+The left-joystick SW saved-networks menu emits `ROUTERS;USE;<ssid>` (and the parse-side
+`REQ_NETW`) via `sendBTLineImmediate()` — a SYSTEM token that can only switch the car's
+Wi-Fi router, never drive or stall. It shares R-8's "held/whitelist" discipline: it must
+never send drive letters, and it must never reset the safe-stop path. Passwords are never
+stored on the remote — only names; switching uses the car's stored pair. The SW edge
+keeps its AUTO-calibration role whenever a network-capable car is NOT linked.
+
 ## Verification matrix (hardware, before closing a milestone)
 
 | # | Check | Pass criteria |

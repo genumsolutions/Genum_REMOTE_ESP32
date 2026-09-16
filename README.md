@@ -39,6 +39,34 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 
 ## Changelog
 
+### 2026-09-16 — device-round-5 (v1.5.0, R-28..R-32)
+
+> Run sheet + failsafe note: `guide/DEVICE-ROUND-5-2026-09-16.md` (guide F-27/F-28,
+> FAILSAFE R-9/R-10). Pairs with the wireless car **v1.7.1** (`ROUTERS;USE` /
+> `NETW;` — the saved-networks feature).
+
+- **R-28 · car truth wins after link-up (2WD1M-revert root cause):** `restoreCarMemory()`
+  no longer restores `modeIndex`. The stale per-car cached mode (`pM:<mac>`, refreshed
+  behind a 1 s debounce) was being re-applied on EVERY Bluetooth connect edge, flipping
+  the remote back to 2WD1M while the car stayed put. The car's `STATE;MODE=` (mid-
+  `REQ_STATE`) is now the only authority the remote mirrors.
+- **R-29 · ESP_CLI shows WORK IN PROGRESS again:** the availability MARK is re-enabled
+  for ALL modes in `drawModePreview()` + `drawDashboard()` — ESP_CLI (car CAPS `WIP`)
+  renders the bold WORK IN PROGRESS mark instead of the endless fake client frame, and
+  `setCarStub()` gained a guard so a binary `CAP=STUB` can never downgrade an
+  `AVAIL_WIP` token in a single frame.
+- **R-30 · greeting autofit:** the title now cascades FONT_BIG→SMALL→TINY (largest
+  that fits) and both lines are vertically centered in the box — full `Esp32 Remote` +
+  `-Press Select-`, no more truncation.
+- **R-31 · saved-networks cache:** new `NETW;name1;name2;…` SPP branch (after CAPS),
+  names cached to NVS (`wifi0..wifi5`, names-only — passwords never leave the car),
+  `REQ_NETW` issued alongside `REQ_STATE`.
+- **R-32 · left-joystick SW saved-networks menu:** when a WiFi-capable car is linked
+  (NETW received), clicking the joystick opens a scrollable 3-row list; Select emits
+  `ROUTERS;USE;<ssid>` (a system token — switches the car's router, never drives),
+  Back exits, and the SW keeps its AUTO-calibration role when no network car is linked
+  (FAILSAFE R-10).
+
 ### 2026-09-16 — device-round-4 (v1.4.0, R-26/R-27, unreleased)
 
 - **R-26 · ESP_CLI/ESP_SER never flash a COMING SOON mark:** the availability body

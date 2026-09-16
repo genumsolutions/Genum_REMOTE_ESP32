@@ -7,6 +7,17 @@
 
 ## Status snapshot (2026-09-16 — after device-round-4 push)
 
+> 🔁 **ROUND-5 (2026-09-16, IMPLEMENTED — v1.5.0, compile **1,145,360 B/87% REMAIN
+> RAM 47,412 B**)** fixes the owner's 2WD1M-revert (R-28 root cause: stale per-car
+> mode restore on every BT connect edge — guide F-27), ESP_CLI now shows **WORK IN
+> PROGRESS** re-enabled marks + `setCarStub()` WIP-guard (R-29), greeting autofit
+> (R-30), and the NEW **saved-networks** feature: `NETW;` names parse/cache (NVS
+> `wifi0..wifi5`) + `REQ_NETW` (R-31) + left-joystick SW saved-network menu →
+> `ROUTERS;USE;<ssid>` over BT (R-32). Numbers locked: remote **v1.5.0**, wireless
+> **v1.7.1**, app **2.0.6 OTA**. Run sheet + failsafe:
+> `guide/DEVICE-ROUND-5-2026-09-16.md`; rules R-9 (car truth wins) + R-10 (SW menu =
+> system token only). Owner flash + verify R-28a..R-32a pending.
+
 > 🔁 **ROUND-4 (2026-09-16) — R-26/R-27 IMPLEMENTED + pushed** (`7f2a05b`, v1.4.0,
 > compile **1,141,644 B / 87% RAM 47,276 B**). R-26: ESP_CLI/ESP_SER no longer flash a
 > COMING SOON availability mark — their frame IS their status (kills the pre-CAPS flash).

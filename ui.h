@@ -129,4 +129,14 @@ void normalizeNameForDisplay(char *out, int outLen, const char *in, const uint8_
 // Preview helper (declared so drawDashboard can call it)
 void drawModePreview(int previewIdx);
 
+// R-32: saved-networks SW menu (left joystick click opens it when a WiFi-capable
+// car is linked; the menu only ever sends ROUTERS;USE system tokens — see
+// Genum_REMOTE_ESP32.ino + FAILSAFE R-10).
+void drawNetworkMenu();
+bool uiIsNetworkMenu();
+void uiEnterNetworkMenu();
+void uiExitNetworkMenu();
+void uiNetMenuNavigate(int dir);
+void uiNetMenuSelect();
+
 #endif // UI_H

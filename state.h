@@ -84,6 +84,21 @@ extern char carWifiAp[36];
 // shown on the ESP_SER dashboard so the user can open the car's page / WS.
 extern char carWifiIp[36];
 
+// R-31: saved router names (names-only, synced from the car's NETW; packets).
+// Passwords live ONLY on the car; this is a display/UX cache for the remote's
+// SW menu. Max 6 (same as the car's NVS registry cap).
+#define NETW_MAX_SAVED 6
+#define NETW_NAME_LEN 20
+extern char savedNetworks[NETW_MAX_SAVED][NETW_NAME_LEN];
+extern int savedNetworksCount;
+void loadSavedNetworks();
+void setSavedNetworks(const char *packet);
+
+// R-32: true when the connected car is WiFi-capable (emitted NETW;). Cleared
+// on BT disconnect; used to gate the SW-network-menu entry (true → menu,
+// false → AUTO calibration toggle). No passwords leave the car.
+extern bool wifiLinked;
+
 // --------------------------- Status ---------------------------
 extern char statusMessage[64];
 extern bool comingSoonFlag;

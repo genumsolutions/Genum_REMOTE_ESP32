@@ -1,5 +1,10 @@
 # TODO — Genum_REMOTE_ESP32
 
+> 🔁 **ROUND-5 HANDOFF (2026-09-16, IMPLEMENTED — v1.5.0):** R-28..R-32 done; compile
+> **1,145,360 B/87% (RAM 47,412 B)**. Run sheet + failsafe: `guide/DEVICE-ROUND-5-2026-09-16.md`
+> (incl. §6 failsafe note + F-27/F-28 + FAILSAFE.md R-9/R-10). Remaining: owner flash +
+> device verify (R-28a..R-32a). Pairs with wireless v1.7.1 (ROUTERS;USE/NETW;).
+
 > 🔁 **ROUND-4 HANDOFF (2026-09-16):** R-26/R-27 IMPLEMENTED + pushed (`7f2a05b`,
 > v1.4.0, compile 1,141,644 B/87%). Run sheet + failsafe note: `guide/DEVICE-ROUND-4-2026-09-16.md`.
 > Remaining: owner flash + device verify (R-26a/R-27a). Scope:
@@ -17,6 +22,38 @@
 > (WiFi provisioning from the remote) = DEFERRED plan-only, do NOT implement without
 > owner go. Failsafe run sheet: `guide/DEVICE-ROUND-3-2026-09-15.md` §4 + `guide/FAILSAFES.md`
 > F-25/F-26. Next AI resume point: `guide/SESSION-HANDOFF-2026-09-14.md`.
+
+## Round-5 (owner report + saved-networks, 2026-09-16) — v1.5.0 IMPLEMENTED — compile PASSED 87% = 1,145,360 B; DEVICE VERIFY PENDING
+
+> Docs-first phase complete (run sheet + failsafe F-27/F-28, R-9/R-10). All items
+> IMPLEMENTED; owner flash remote → wireless v1.7.1 → app 2.0.6, then verify
+> R-28a..R-32a (run-sheet §5).
+
+- [x] **R-28 · Kill the 2WD1M revert: car truth wins (guide F-27)** — `restoreCarMemory()`
+      (`state.cpp:453-476`) no longer restores `modeIndex` (keeps speed/steer). Mode is
+      car-authoritative via `STATE;MODE=…` → `applyRemoteState()` mirror. R-9 rule added
+      (FAILSAFE.md). `setCarStub()` WIP-guard added: binary `CAP=STUB` cannot downgrade an
+      `AVAIL_WIP` token (pairs with R-29).
+- [x] **R-29 · ESP_CLI shows WORK IN PROGRESS (re-enable marks)** — `ui_misc.cpp`
+      `drawModePreview()` + `drawDashboard()`: R-26's `!isWebMode` gates dropped —
+      `drawAvailMarkBody(idx)` runs for ALL modes (ESP_CLI = car `AVAIL_WIP` → bold
+      WORK IN PROGRESS; LIVE ESP_SER still renders its frame because
+      `modeAvailLabel(ESP_SER)==""`). Stuck client frame gone.
+- [x] **R-30 · Greeting autofit** — `ui_core.cpp drawGreetingScreen()`: title font cascade
+      FONT_BIG→FONT_SMALL→FONT_TINY (largest that fits `boxW-12`) + both lines vertically
+      centered in the box — full `Esp32 Remote` + `-Press Select-`.
+- [x] **R-31 · Parse + cache `NETW;` line** — `comms.cpp` new branch right after the CAPS
+      branch: `NETW;<ssid>;…` (names only) → cache (state.cpp, PREF_NS `remote`, keys
+      `wifi0..wifi5`), `REQ_NETW` via `sendBTLineImmediate` alongside `REQ_STATE`;
+      `wifiLinked` set on NETW, cleared on BT disconnect.
+- [x] **R-32 · Left-joystick SW saved-networks menu** — entry outside the AUTO gate
+      (`.ino` SW handler): `wifiLinked` → `uiEnterNetworkMenu()`, else AUTO calibration
+      preserved. UI = Discovery-list template (`ui_connect.cpp`, 3 rows + scroll, rowH 12),
+      Select → `ROUTERS;USE;<ssid>` (system token, FAILSAFE R-10), Back exits, menu
+      intercepts all dashboard input/draw while active.
+- [x] **v1.5.0 · Version + docs** — `config.h` FW_VERSION 1.5.0; README changelog (round-5);
+      INDEX/TODO flipped; compile **1,145,360 B (87%) / RAM 47,412 B** — appended to the
+      run sheet below.
 
 ## P0 — correctness / docs parity
 

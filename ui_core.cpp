@@ -153,22 +153,45 @@ static void drawGreetingScreen() {
   int boxY = 12;
   u8g2.drawBox(boxX, boxY, boxW, boxH);
   u8g2.setDrawColor(0);
-  u8g2.setFont(FONT_BIG);
+
+  // R-30 (round-5): title autofit — largest font that fits the box (was a
+  // hard FONT_BIG + clipToWidth, which truncated "Esp32 Remote" to "Esp
+  // Remote"), with both lines vertically centered inside the box.
   const char *title = FW_NAME;
   char titleBuf[32]; safeCopyStr(titleBuf, title, sizeof(titleBuf));
-  clipToWidth(titleBuf, boxW - 12, FONT_BIG);
-  int tw = u8g2.getStrWidth(titleBuf);
-  int tx = boxX + (boxW - tw) / 2;
-  int ty = boxY + 14;
-  u8g2.drawStr(tx, ty, titleBuf);
-  u8g2.setFont(FONT_SMALL);
+  const uint8_t* tFonts[3] = { FONT_BIG, FONT_SMALL, FONT_TINY };
+  const uint8_t* titleFont = tFonts[0];
+  u8g2.setFont(titleFont);
+  if (u8g2.getStrWidth(titleBuf) > boxW - 12) {
+    titleFont = tFonts[1];
+    u8g2.setFont(titleFont);
+    if (u8g2.getStrWidth(titleBuf) > boxW - 12) {
+      titleFont = tFonts[2];
+      u8g2.setFont(titleFont);
+      clipToWidth(titleBuf, boxW - 12, titleFont);
+    } else {
+      clipToWidth(titleBuf, boxW - 12, titleFont);
+    }
+  }
   const char *subtitle = "-Press Select-";
   char subBuf[40]; safeCopyStr(subBuf, subtitle, sizeof(subBuf));
+
+  // Active font here is the fitted title font — measure it before switching.
+  int tAsc = u8g2.getAscent(), tDsc = u8g2.getDescent();
+  u8g2.setFont(FONT_SMALL);
   clipToWidth(subBuf, boxW - 12, FONT_SMALL);
+  int sAsc = u8g2.getAscent(), sDsc = u8g2.getDescent();
+  const int lineGap = 4;
+  int contentH = (tAsc + tDsc) + lineGap + (sAsc + sDsc);
+  int yTop = boxY + (boxH - contentH) / 2;
+  if (yTop < boxY) yTop = boxY;
+
+  u8g2.setFont(titleFont);
+  int tw = u8g2.getStrWidth(titleBuf);
+  u8g2.drawStr(boxX + (boxW - tw) / 2, yTop + tAsc, titleBuf);
+  u8g2.setFont(FONT_SMALL);
   int sw = u8g2.getStrWidth(subBuf);
-  int sx = boxX + (boxW - sw) / 2;
-  int sy = ty + 14;
-  u8g2.drawStr(sx, sy, subBuf);
+  u8g2.drawStr(boxX + (boxW - sw) / 2, yTop + tAsc + lineGap + sAsc, subBuf);
   u8g2.setDrawColor(1);
   u8g2.sendBuffer();
 }

@@ -328,3 +328,112 @@ void uiTick() {
     displayNeedsUpdate = true;
   }
 }
+
+// --------------------------- R-32: Saved-networks SW menu ---------------------------
+// Names-only list from the car's NETW; packets (see state.cpp setSavedNetworks).
+// Select emits ROUTERS;USE;<ssid> — a system token that switches the car's
+// Wi-Fi router; it can never move the car (FAILSAFE R-10). Passwords never
+// reach the remote.
+static bool netMenuActive = false;
+static int netMenuCursor = 0;
+static int netMenuScroll = 0;
+
+bool uiIsNetworkMenu() { return netMenuActive; }
+
+void uiEnterNetworkMenu() {
+  netMenuActive = true;
+  netMenuCursor = 0;
+  netMenuScroll = 0;
+  displayNeedsUpdate = true;
+}
+
+void uiExitNetworkMenu() {
+  netMenuActive = false;
+  netMenuCursor = 0;
+  netMenuScroll = 0;
+  displayNeedsUpdate = true;
+}
+
+void drawNetworkMenu() {
+  int n = savedNetworksCount;
+
+  u8g2.clearBuffer();
+  drawBorder();
+
+  int margin = 4; int headerH = 12;
+  char headerBuf[40]; snprintf(headerBuf, sizeof(headerBuf), "Saved networks (%d)", n);
+  u8g2.drawBox(margin, 6, u8g2.getDisplayWidth() - margin * 2, headerH);
+  u8g2.setDrawColor(0);
+  u8g2.setFont(FONT_SMALL);
+  char headerClip[48]; safeCopyStr(headerClip, headerBuf, sizeof(headerClip));
+  clipToWidth(headerClip, u8g2.getDisplayWidth() - margin * 2 - 8, FONT_SMALL);
+  u8g2.drawStr(margin + 4, 6 + 9, headerClip);
+  u8g2.setDrawColor(1);
+
+  drawHomeIcon(u8g2.getDisplayWidth() - 18, 8);
+
+  if (n == 0) {
+    int boxW = u8g2.getDisplayWidth() - 12; int boxX = 6; int boxY = 28;
+    u8g2.drawFrame(boxX, boxY, boxW, 16);
+    u8g2.setFont(FONT_SMALL);
+    const char *msg = "No saved networks";
+    char mBuf[40]; safeCopyStr(mBuf, msg, sizeof(mBuf));
+    clipToWidth(mBuf, boxW - 8, FONT_SMALL);
+    u8g2.drawStr(boxX + 6, boxY + 11, mBuf);
+    u8g2.sendBuffer();
+    return;
+  }
+
+  // Scrollable list (Discovery template: 3 rows, rowH 12, max visible width).
+  int y = 26; int rowH = 12; int maxW = u8g2.getDisplayWidth() - 28;
+  int windowStart = netMenuScroll;
+  if (windowStart < 0) windowStart = 0;
+  if (windowStart > n - 3) windowStart = max(0, n - 3);
+
+  for (int i = windowStart; i < n && y <= 50; ++i) {
+    u8g2.setFont(FONT_SMALL);
+    if (i == netMenuCursor) {
+      char disp[NETW_NAME_LEN]; safeCopyStr(disp, savedNetworks[i], sizeof(disp));
+      clipToWidth(disp, maxW, FONT_SMALL);
+      int wf = u8g2.getStrWidth(disp);
+      u8g2.drawBox(6, y - 10, wf + 8, 12);
+      u8g2.setDrawColor(0);
+      u8g2.setFont(FONT_SMALL);
+      u8g2.drawStr(10, y, disp);
+      u8g2.setDrawColor(1);
+    } else {
+      char disp[NETW_NAME_LEN]; safeCopyStr(disp, savedNetworks[i], sizeof(disp));
+      clipToWidth(disp, maxW, FONT_SMALL);
+      u8g2.setFont(FONT_SMALL);
+      u8g2.drawStr(10, y, disp);
+    }
+    y += rowH;
+  }
+
+  u8g2.sendBuffer();
+}
+
+void uiNetMenuNavigate(int dir) {
+  if (savedNetworksCount == 0) return;
+  netMenuCursor += dir;
+  if (netMenuCursor < 0) netMenuCursor = 0;
+  if (netMenuCursor >= savedNetworksCount) netMenuCursor = savedNetworksCount - 1;
+  if (netMenuCursor < netMenuScroll) netMenuScroll = netMenuCursor;
+  if (netMenuCursor >= netMenuScroll + 3) netMenuScroll = netMenuCursor - 2;
+  displayNeedsUpdate = true;
+}
+
+void uiNetMenuSelect() {
+  if (savedNetworksCount == 0 || netMenuCursor < 0 || netMenuCursor >= savedNetworksCount) {
+    uiExitNetworkMenu();
+    return;
+  }
+  // R-32/FAILSAFE R-10: a system token only — switches the car's saved router
+  // (the car holds the matching password in its NVS registry).
+  char cmd[64];
+  snprintf(cmd, sizeof(cmd), "ROUTERS;USE;%s", savedNetworks[netMenuCursor]);
+  sendBTLineImmediate(cmd);
+  char buf[64]; snprintf(buf, sizeof(buf), "Switching to %s", savedNetworks[netMenuCursor]);
+  setStatus(buf);
+  uiExitNetworkMenu();
+}

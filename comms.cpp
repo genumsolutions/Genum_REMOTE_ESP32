@@ -552,6 +552,17 @@ void parseTelemetryLine(const char *line) {
     return;
   }
 
+  // R-31: saved router names — the car emits NETW;name1;name2;... over SPP
+  // after STATE/CAPS, on change, and on REQ_NETW (names only; passwords never
+  // leave the car). Fed to the remote's SW saved-networks menu.
+  if (strncasecmp(line, "NETW", 4) == 0) {
+    setSavedNetworks(line);
+    wifiLinked = true;
+    telemetryTimestamp = millis();
+    displayNeedsUpdate = true;
+    return;
+  }
+
   // Handle STATE messages first
   if (strncasecmp(line, "STATE;", 6) == 0 || strncasecmp(line, "STATE", 5) == 0) {
     char buf[256];
@@ -692,6 +703,7 @@ void processIncomingBT() {
     staleWarned = false;
     staleStopFired = false;
     clearStickyStatus(); // R-5 follow-up: release the bar for "Disconnected"
+    wifiLinked = false; // R-32: no WiFi-capable car on the new link until NETW arrives
     Serial.println("[COMMS] Disconnected - issuing safe stop");
     safeStopAndClearQueue();
   }
@@ -719,9 +731,10 @@ void processIncomingBT() {
     }
   }
 
-  if (connectedNow && !stateReceivedSinceConnect && stateRequestDeadline != 0 && millis() > stateRequestDeadline) {
+if (connectedNow && !stateReceivedSinceConnect && stateRequestDeadline != 0 && millis() > stateRequestDeadline) {
 FW_LOG_VERBOSE("[COMMS] No STATE received - requesting state from car");
   sendBTLineImmediate("REQ_STATE");
+    sendBTLineImmediate("REQ_NETW"); // R-31: names-only saved-router sync
     stateRequestDeadline = millis() + (BT_READ_TIMEOUT_MS * 4);
   }
 

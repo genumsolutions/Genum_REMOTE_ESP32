@@ -74,6 +74,11 @@ char carWifiAp[36] = "";
 // R-13: car's live reachable IP (STATE key IP= from v1.5.0 webserver-mode
 // cars: station IP when joined, else the AP fallback 192.168.4.1).
 char carWifiIp[36] = "";
+// R-31: saved router names cache (names-only; replaced wholesale on NETW; sync).
+char savedNetworks[NETW_MAX_SAVED][NETW_NAME_LEN] = {};
+int savedNetworksCount = 0;
+// R-32: WiFi-capable car linked flag (set on NETW; arrival, cleared on BT disconnect).
+bool wifiLinked = false;
 bool comingSoonFlag = false;
 // R-5 follow-up: sticky-status lock. Non-empty while comms owns the status
 // bar with a safety message (TELEM STALE / TELEM LOST - STOP); plain
@@ -144,6 +149,12 @@ void setCarStub(const char *modeToken, bool isStub) {
   if (!modeToken || !modeToken[0]) return;
   for (int i = 0; i < MODE_COUNT; ++i) {
     if (MODE_CMDS[i] && strcasecmp(MODE_CMDS[i], modeToken) == 0) {
+      // R-29 WIP-guard: the car's cap key (CAPS;ESP_CLI:WIP) is authoritative —
+      // a binary CAP=STUB from STATE must never downgrade an AVAIL_WIP token
+      // to COMING SOON/stub (that single-frame downgrade is what re-locked
+      // ESP_CLI into its fake client frame). Only the car's own LIVE/CS/WIP
+      // cap updates move availability.
+      if (isStub && carAvailMapValid[i] && carAvailMap[i] == AVAIL_WIP) return;
       carStubMap[i] = isStub;
       carStubMapValid[i] = true;
       carAvailMap[i] = isStub ? AVAIL_CS : AVAIL_LIVE;
@@ -381,6 +392,8 @@ void loadPersistentState() {
 
     prefs.end();
   }
+  // R-31: load the saved-network name cache (opens its own Preferences).
+  loadSavedNetworks();
 #else
   // Non-ESP32 builds: no persistent storage available; keep defaults.
   (void)pidKp; (void)pidKi; (void)pidKd; (void)lastOut; (void)lastOff;
@@ -450,6 +463,71 @@ void savePersistentState() {
 // (setPairedCarMac/macSuffixKey/cache vars live with the persistence section
 // above so savePersistentState() can use them.)
 
+// --------------------------- R-31: saved-networks name cache ---------------------------
+// Names-only UX cache of the car's saved routers (pushed wholesale by the car's
+// NETW; packets). Keys are short ("wifi0".."wifi5") within the 15-byte
+// Preferences key limit; values are the SSID names (never passwords).
+void loadSavedNetworks() {
+  savedNetworksCount = 0;
+#if defined(ARDUINO_ARCH_ESP32)
+  Preferences prefs;
+  if (prefs.begin(PREF_NS, true)) {
+    for (int i = 0; i < NETW_MAX_SAVED; ++i) {
+      char k[8]; snprintf(k, sizeof(k), "wifi%d", i);
+      if (!prefs.isKey(k)) break; // entries are contiguous; stop at the first gap
+      prefs.getString(k, savedNetworks[i], NETW_NAME_LEN);
+      if (savedNetworks[i][0]) ++savedNetworksCount;
+    }
+    prefs.end();
+  }
+#endif
+}
+
+// Replace the cache wholesale from a "NETW;name1;name2;..." packet, persist it,
+// and stamp the UI. (Only names — the car never sends passwords off-device.)
+// The persist is change-guarded so the car's periodic NETW re-emission (every
+// STATE cycle) never wears NVS.
+void setSavedNetworks(const char *packet) {
+  if (!packet) return;
+  char next[NETW_MAX_SAVED][NETW_NAME_LEN] = {};
+  int nextCount = 0;
+  const char *p = packet;
+  while (*p && *p != ';') ++p; // skip the "NETW" prefix
+  while (*p == ';') ++p;
+  while (*p && nextCount < NETW_MAX_SAVED) {
+    const char *start = p;
+    while (*p && *p != ';') ++p;
+    int len = p - start;
+    if (len > 0 && len < NETW_NAME_LEN) {
+      memcpy(next[nextCount], start, (size_t)len);
+      next[nextCount][len] = '\0';
+      ++nextCount;
+    }
+    while (*p == ';') ++p;
+  }
+  bool changed = (nextCount != savedNetworksCount);
+  if (!changed) {
+    for (int i = 0; i < nextCount; ++i) {
+      if (strcmp(next[i], savedNetworks[i]) != 0) { changed = true; break; }
+    }
+  }
+  if (!changed) return; // identical — nothing to cache, write, or redraw
+  savedNetworksCount = nextCount;
+  for (int i = 0; i < NETW_MAX_SAVED; ++i) memcpy(savedNetworks[i], next[i], NETW_NAME_LEN);
+#if defined(ARDUINO_ARCH_ESP32)
+  Preferences prefs;
+  if (prefs.begin(PREF_NS, false)) {
+    for (int i = 0; i < NETW_MAX_SAVED; ++i) {
+      char k[8]; snprintf(k, sizeof(k), "wifi%d", i);
+      if (i < savedNetworksCount && savedNetworks[i][0]) prefs.putString(k, savedNetworks[i]);
+      else prefs.remove(k);
+    }
+    prefs.end();
+  }
+#endif
+  displayNeedsUpdate = true;
+}
+
 void restoreCarMemory() {
   if (!s_hasPairedMac) return;
 #if defined(ARDUINO_ARCH_ESP32)
@@ -461,8 +539,12 @@ void restoreCarMemory() {
   if (prefs.begin(PREF_NS, true)) {
     int spd = prefs.getInt(kS, -1);
     if (spd >= SPEED_MIN && spd <= SPEED_MAX) speedValue = spd;
-    int idx = prefs.getInt(kM, -1);
-    if (idx >= 0 && idx < MODE_COUNT) modeIndex = idx;
+    // R-28 (guide F-27): mode is car-authoritative. The NVS per-car mode MUST
+    // NOT be restored on link-up — doing so re-applied a stale cached mode
+    // (pM:<mac>, refreshed behind a 1 s debounce) on EVERY BT reconnect edge,
+    // flipping the remote back to 2WD1M while the car stayed put. The car's
+    // STATE;MODE= arrives ms after the connect edge and is mirrored instead.
+    // Per-car memory is UX continuity (speed/steer) only, never mode authority.
     int steer = prefs.getInt(kT, -1);
     if (steer >= STEER_MIN && steer <= STEER_MAX) { steerValue = steer; previewSteer = steer; }
     prefs.end();

@@ -261,17 +261,25 @@ void loop() {
     }
 
   } else {
-    if (selectEdgePressed && uiIsGreeting()) {
+    // R-32: saved-networks SW menu intercepts all input while active.
+    if (uiIsNetworkMenu()) {
+      if (navLeft || navUp) uiNetMenuNavigate(-1);
+      else if (navRight || navDown) uiNetMenuNavigate(+1);
+      if (selectEdgePressed) uiNetMenuSelect();
+      if (backPressed) { uiExitNetworkMenu(); displayNeedsUpdate = true; }
+    }
+
+    if (!uiIsNetworkMenu() && selectEdgePressed && uiIsGreeting()) {
       uiNotifyAnyInput();
       displayNeedsUpdate = true;
     }
 
-    if (backPressed) {
+    if (!uiIsNetworkMenu() && backPressed) {
       uiHandleBackPressed();
       displayNeedsUpdate = true;
     }
 
-    if (uiIsDiscovery()) {
+    if (!uiIsNetworkMenu() && uiIsDiscovery()) {
       if (navLeft || navUp) uiDiscoveryNavigate(-1);
       else if (navRight || navDown) uiDiscoveryNavigate(+1);
       if (selectEdgePressed) uiDiscoverySelect();
@@ -302,12 +310,17 @@ void loop() {
       }
     }
 
-    if (joySwPressedEdge && uiIsDashboard() && (modeIndex == autoIdx || inputMode == INPUT_AUTO)) {
-      if (!uiIsCalibrating()) {
-        uiEnterCalibration();
-        uiSetCalibSelection(0);
-      } else {
-        uiExitCalibration();
+    if (joySwPressedEdge && uiIsDashboard()) {
+      // R-32: WiFi-car → saved-networks menu; no WiFi → AUTO calibration.
+      if (wifiLinked) {
+        uiEnterNetworkMenu();
+      } else if (modeIndex == autoIdx || inputMode == INPUT_AUTO) {
+        if (!uiIsCalibrating()) {
+          uiEnterCalibration();
+          uiSetCalibSelection(0);
+        } else {
+          uiExitCalibration();
+        }
       }
       displayNeedsUpdate = true;
     }
@@ -392,7 +405,9 @@ void loop() {
         uiSaveCalibrationAndSend();
       }
     } else {
-      if (isConnected()) {
+      // R-32: the whole dashboard-input path (NAV/DRIVE/calibration-save) is
+      // suppressed while the saved-networks menu is open.
+      if (isConnected() && !uiIsNetworkMenu()) {
         if (uiIsDashboard() && selectEdgePressed && !uiIsReturnConfirmationActive()) {
           if (inputMode == INPUT_DRIVE) {
             // Enter NAV mode to adjust the top-bar fields (mode / speed / steer
@@ -543,7 +558,9 @@ void loop() {
 
   static unsigned long lastUIDraw = 0;
   if (displayNeedsUpdate && (millis() - lastUIDraw >= UI_MIN_INTERVAL_MS)) {
-    if (uiIsDashboard()) {
+    if (uiIsNetworkMenu()) {
+      drawNetworkMenu();
+    } else if (uiIsDashboard()) {
       drawDashboard();
     } else {
       drawConnectionScreen(true);
