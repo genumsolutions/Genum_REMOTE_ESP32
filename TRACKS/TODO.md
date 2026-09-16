@@ -192,6 +192,28 @@
       (GENUM SOLUTIONS PVT. LTD.); boot splash shows name + version + vendor;
       README gains a vendor notice. Fleet-shared template: INTEGRATION.md §2d X-7.
 
+## Device-round-3 (owner test report 2026-09-15) — NOTE LOGGED
+
+> Full run sheet: `guide/DEVICE-ROUND-3-2026-09-15.md`. Scope freeze: OLED mark/dashboard +
+> metadata + send-path, no protocol changes.
+> ✅ **IMPLEMENTED 2026-09-16** — compile PASSED **87% = 1,141,616 B** / RAM 47,276 B;
+> flash + verify pending (see `../../guide/FLASH-CHECKLIST-2026-09-15.md` §2).
+
+- [x] **R-22 — Mark parity with cars (fonts + wording)** ✅ — COMING SOON matches the wireless
+      car: bold `9x18B` cascade, no trailing dots; the WIP phrase is now `WORK IN PROGRESS`
+      (single-line, largest-fit). New `FONT_MARK_*` (bold) variant keeps regular screens on
+      9x18_tf. Web modes mark too: car-CAPS truth drives preview + active marks (ESP_CLI = WIP
+      shows the mark; LIVE ESP_SER keeps its frame).
+- [x] **R-23 — ESP_SER dashboard fit + real data** ✅ — web-mode lines stay inside body
+      14..54 each on its own clipped line; long SSID/AP/IP auto-font down (6x10 → 5x8) via
+      `drawBodyDataLine()`; IP always visible fed by the car's `IP=` (T-38 mirror).
+- [x] **R-24 — Metadata: `ESP Remote`** ✅ — `config.h` FW_NAME `"ESP Remote"` (v1.3.0);
+      greeting shows the human name + version + vendor.
+- [x] **R-25 — Mode-token send reliability** ✅ — `sendModeImmediate()` holds the token in a
+      one-slot `pendingModeIdx` when `SerialBT.connected()` is false and flushes it the moment
+      the link returns (pairs with wireless T-41; deliberately NOT the normal queue, which
+      dequeues-and-drops while disconnected).
+
 ## Done
 
 *(nothing yet — first entries land with the R-10 client half or R-3 matrix completion)*

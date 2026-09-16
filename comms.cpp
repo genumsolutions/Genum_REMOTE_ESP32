@@ -28,6 +28,12 @@ void* SerialBT = nullptr;
 
 bool btAvailable = false;
 
+// R-25 (round-3): a mode token that couldn't be sent because BT was
+// momentarily down. flushSendQueue() must NOT deliver it through the normal
+// queue — that queue dequeues entries even while disconnected (they are
+// dropped). This holds the ONE mode request until the link returns.
+static int pendingModeIdx = -1;
+
 static void macToShortStr(const uint8_t mac[6], char *out, int outLen) {
   if (!out || outLen <= 0) return;
   snprintf(out, outLen, "%02X%02X%02X", mac[3], mac[4], mac[5]);
@@ -265,6 +271,21 @@ void clearSendQueue() {
 }
 
 void flushSendQueue() {
+#if defined(ARDUINO_ARCH_ESP32)
+  // R-25: deliver a held mode request the moment BT is back (checked every
+  // flush tick, before the cadence gate, so it doesn't wait out the queue
+  // interval again after the guard in the main loop).
+  if (pendingModeIdx >= 0 && btAvailable && SerialBT.connected()) {
+    const char *cmd = MODE_CMDS[pendingModeIdx];
+    if (cmd && cmd[0]) {
+      SerialBT.println(cmd);
+      FW_LOG("[COMMS] resent held mode '%s'\n", cmd);
+      lastQueuedSendTime = millis();
+    }
+    pendingModeIdx = -1;
+  }
+#endif
+
   unsigned long now = millis();
   if ((now - lastFlushTime) < (unsigned long)QUEUE_INTERVAL_MS) {
     return;
@@ -294,8 +315,18 @@ void sendModeImmediate(int idx) {
   if (idx < 0 || idx >= MODE_COUNT) return;
   const char *cmd = MODE_CMDS[idx];
   if (!cmd || cmd[0] == '\0') return;
-  sendBTLineImmediate(cmd);
+#if defined(ARDUINO_ARCH_ESP32)
+  if (btAvailable && SerialBT.connected()) {
+    sendBTLineImmediate(cmd);
+    lastQueuedSendTime = millis();
+    return;
+  }
+#endif
+  // BT briefly down (car-side WiFi/OLED churn can drop SPP mid-toggle) — hold
+  // the mode request and resend on the next flush tick once the link is back.
+  pendingModeIdx = idx;
   lastQueuedSendTime = millis();
+  FW_LOG("[COMMS] BT down: mode '%s' held for resend\n", cmd);
 }
 
 void processDriveForCurrentMode() {

@@ -34,10 +34,46 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 | Board       | ESP32 Dev Module (`esp32:esp32:esp32`, Arduino core 3.3.11)|
 | Language    | Arduino C++ (sketch + `.h`/`.cpp` modules)                 |
 | Libraries   | U8g2 (SH1106 OLED); BluetoothSerial + Preferences (ESP32 core) |
-| Last build  | 1,137,496 B flash (86%), 47,244 B RAM (14%) — compiles clean |
+| Last build  | 1,141,616 B flash (87%), 47,276 B RAM (14%) — compiles clean |
 | Build tool  | `arduino-cli compile --fqbn esp32:esp32:esp32`             |
 
 ## Changelog
+
+### 2026-09-15 — device-round-3 (v1.3.0, R-22..R-25)
+
+- **R-22 · WORK IN PROGRESS / COMING SOON parity:** the OLED mark mirrors the cars'
+  fleet cascade — bold `9x18B` → `6x13B` → `5x8`, single-line `WORK IN PROGRESS` /
+  `COMING SOON` (no trailing dots), dead-centre in the body, bottom status intact.
+  Web modes mark too: marks are driven by the car's reported CAPS rather than
+  assumed — a mode that is only WIP in the car (e.g. `ESP_CLI`) shows the mark on
+  the remote too, while a live `ESP_SER` keeps its normal live frame (`LIVE` modes
+  show no mark even in preview; the preview web path no longer force-skips the mark).
+- **R-23 · ESP_SER/ESP_CLI dashboard fit + real data:** every web-mode line stays
+  inside the body (14..54) on its own clipped line; long SSID/AP/IP auto-font down
+  from `6x10` to `5x8` so a long network name is never silently cut; `IP:` remains
+  visible on its own line fed by the car's `IP=` STATE key (T-38 mirror).
+- **R-24 · identity + greeting:** top bar title = `FW_NAME` (`ESP Remote`), version
+  metadata + vendor moved to the OLED header (`ESP Remote v1.3.0 · Work in progress`
+  when WIP) so the human name stays on the greeting line.
+- **R-25 · mode-request resilience:** if BT drops between a D-pad tap and the link
+  returning, the mode token is held (`pendingModeIdx`) and resent the moment
+  `flushSendQueue()` sees the link back — no mode silently lost to the remote.
+  Note: the fix deliberately does NOT use the normal send queue, which dequeues
+  commands even while disconnected (they'd be dropped); a dedicated one-slot hold
+  flushes only when `SerialBT.connected()`.
+
+Compile: **1,141,616 B flash (87%), 47,276 B RAM (14%)** — clean.
+
+- **2026-09-15 — device-round-3 (v1.3.0, R-22..R-25):** parked marks match the cars —
+  bold `9x18B` cascade, `COMING SOON` (no trailing dots) and single-line
+  `WORK IN PROGRESS`; web modes now mark from car CAPS truth (ESP_CLI = WIP shows the
+  mark like the car OLED; LIVE ESP_SER keeps its frame); web-mode dashboards keep
+  every line inside the body with SSID/AP/IP auto-font (R-23, fed by the car's
+  `IP=`/`SSID=` STATE keys); identity is the folder-derived
+  `ESP Remote` v1.3.0 and the greeting renders the human name; `sendModeImmediate()`
+  holds a mode token when BT is briefly down and resends it the moment the link returns
+  (R-25 — pairs with car T-41; the normal send queue would DEQUEUE-and-drop while
+  disconnected). Build **1,141,616 B (87%)** / RAM 47,276 B.
 
 - **2026-09-15 (v2; R-13 — car IP on the ESP_SER dashboard):** `comms.cpp` parses
   the new `IP=` key on STATE lines into `carWifiIp` (v1.5.0 wireless cars announce

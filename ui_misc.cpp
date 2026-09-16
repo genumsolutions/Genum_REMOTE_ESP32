@@ -140,7 +140,13 @@ static int centeredBodyBaseline() {
   return bodyY + (bodyH - (asc + dsc)) / 2 + asc;
 }
 
-static void drawCenteredBodyTitle(const char *title) {
+static bool drawAvailMarkBody(int idx) {
+  const char *label = modeAvailLabel(idx);
+  if (!label || !label[0]) return false;
+
+  // R-18: parked marks are drawn dead-center (ascent/descent math).
+  // R-22 (round-3): marks render BOLD like the cars (9x18B → 6x13B → 5x8),
+  // single-line largest-fit — "WORK IN PROGRESS" / "COMING SOON" (no dots).
   const int bodyX = 0;
   const int bodyY = TOP_BAR_HEIGHT;
   const int bodyW = u8g2.getDisplayWidth();
@@ -151,33 +157,36 @@ static void drawCenteredBodyTitle(const char *title) {
   u8g2.setDrawColor(1);
 
   char buf[64];
-  safeCopyStr(buf, title ? title : "", sizeof(buf));
-  u8g2.setFont(FONT_BIG);
+  safeCopyStr(buf, label, sizeof(buf));
+  const uint8_t* fonts[3] = { FONT_MARK_BIG, FONT_MARK_SMALL, FONT_MARK_TINY };
+  u8g2.setFont(fonts[0]);
   if (u8g2.getStrWidth(buf) > bodyW - 8) {
-    u8g2.setFont(FONT_SMALL);
+    u8g2.setFont(fonts[1]);
     if (u8g2.getStrWidth(buf) > bodyW - 8) {
-      u8g2.setFont(FONT_TINY);
-      clipToWidth(buf, bodyW - 8, FONT_TINY);
-    } else {
-      clipToWidth(buf, bodyW - 8, FONT_SMALL);
+      u8g2.setFont(fonts[2]);
+      clipToWidth(buf, bodyW - 8, fonts[2]);
     }
   }
   int tw = u8g2.getStrWidth(buf);
   int tx = bodyX + (bodyW - tw) / 2;
   int ty = centeredBodyBaseline();
   u8g2.drawStr(tx, ty, buf);
-}
-
-static bool drawAvailMarkBody(int idx) {
-  const char *label = modeAvailLabel(idx);
-  if (!label || !label[0]) return false;
-
-  // R-18: parked marks are drawn dead-center (FONT_BIG ascent/descent math).
-  drawCenteredBodyTitle(label);
 
   drawBottomStatus(statusMessage);
   u8g2.sendBuffer();
   return true;
+}
+
+// R-23 (round-3): draw one body data line at (x, baseline) in the largest
+// font that fits — FONT_SMALL, or FONT_TINY when a long SSID/AP/IP would
+// exceed maxW (it is still clipped as a safety net). Keeps every web-mode
+// line inside the body without silently cutting long network names.
+static void drawBodyDataLine(int x, int ty, char *line, int maxW) {
+  const uint8_t *f = FONT_SMALL;
+  if (u8g2.getStrWidth(line) > maxW) f = FONT_TINY;
+  u8g2.setFont(f);
+  clipToWidth(line, maxW, f);
+  u8g2.drawStr(x, ty, line);
 }
 
 // R-17 / R-19 (device-round-2, owner report): web-mode (ESP_SER server /
@@ -222,21 +231,19 @@ static void drawWebModeDashboard(bool isClient) {
     clipToWidth(line, bodyW - 12, FONT_TINY);
     u8g2.drawStr(bodyX + 6, ty, line);
   } else {
-    // R-19: server mode stays 3 readable lines in FONT_SMALL within y=14..54.
-    u8g2.setFont(FONT_SMALL);
+    // R-19: server mode stays 3 readable lines within y=14..54.
+    // R-23 (round-3): each line auto-fonts (FONT_SMALL → FONT_TINY) so a long
+    // SSID/AP stays fully readable and IP keeps its own clipped line.
     int ty = bodyY + 13;
     snprintf(line, sizeof(line), "SSID: %s", carWifiSsid[0] ? carWifiSsid : "(connecting...)");
-    clipToWidth(line, bodyW - 12, FONT_SMALL);
-    u8g2.drawStr(bodyX + 6, ty, line);
+    drawBodyDataLine(bodyX + 6, ty, line, bodyW - 12);
     ty += 12;
     snprintf(line, sizeof(line), "AP: %s", carWifiAp[0] ? carWifiAp : "(none)");
-    clipToWidth(line, bodyW - 12, FONT_SMALL);
-    u8g2.drawStr(bodyX + 6, ty, line);
+    drawBodyDataLine(bodyX + 6, ty, line, bodyW - 12);
     ty += 12;
     if (carWifiIp[0]) snprintf(line, sizeof(line), "IP: %s", carWifiIp);
     else snprintf(line, sizeof(line), carWifiSsid[0] ? "State: joined router" : "State: starting...");
-    clipToWidth(line, bodyW - 12, FONT_SMALL);
-    u8g2.drawStr(bodyX + 6, ty, line);
+    drawBodyDataLine(bodyX + 6, ty, line, bodyW - 12);
   }
 
   // Restore the full clip window: the bottom status bar + later frames must
@@ -264,7 +271,9 @@ void drawModePreview(int previewIdx) {
 
   // 2026-09-15: mark COMING SOON / IN PROGRESS from car CAPS truth; also
   // draws bottom status + sends buffer (mirrors the centered-title path).
-  if (!isWebMode && drawAvailMarkBody(previewIdx)) return;
+  // R-22 (round-3): web modes mark too — ESP_CLI (WIP per car CAPS) shows
+  // WORK IN PROGRESS like the car OLED; LIVE ESP_SER yields "" → frame.
+  if (drawAvailMarkBody(previewIdx)) return;
 
   // For preview: show dashboard for BT/AUTO/2WD1M/web modes, otherwise centered title.
   if (isWebMode) {
@@ -327,6 +336,8 @@ void drawDashboard() {
 
   // 2026-09-15: mark the ACTIVE mode when the car reports it COMING SOON /
   // IN PROGRESS (CAPS per-car truth; preview path marks inside drawModePreview).
+  // R-22 (round-3): web modes mark too (ESP_CLI = WIP shows WORK IN PROGRESS;
+  // LIVE ESP_SER yields "" → frame below).
   if (drawAvailMarkBody(modeIndex)) return;
 
   const char *cmd = (modeIndex >= 0 && modeIndex < MODE_COUNT) ? MODE_CMDS[modeIndex] : nullptr;
@@ -336,10 +347,7 @@ void drawDashboard() {
   // only showed the dashboard once SSID/AP arrived, ESP_CLI waited on CAPS).
   const bool isWebMode = cmd && (strcmp(cmd, "ESP_SER") == 0 || strcmp(cmd, "ESP_CLI") == 0);
 
-  // 2026-09-15: mark the ACTIVE mode when the car reports it COMING SOON /
-  // IN PROGRESS (CAPS per-car truth; preview path marks inside drawModePreview).
-  // Web modes skip the mark — their frame is their status.
-  if (!isWebMode && drawAvailMarkBody(modeIndex)) return;
+  // Web modes skip the LIVE mark path — their frame is their status.
 
   // For active dashboard: BT, AUTO, 2WD1M and the web modes have dedicated frames.
   if (isWebMode) {

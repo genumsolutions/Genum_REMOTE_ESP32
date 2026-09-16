@@ -222,8 +222,8 @@ CarAvail carAvailStatus(int idx) {
 
 const char *modeAvailLabel(int idx) {
   switch (carAvailStatus(idx)) {
-    case AVAIL_CS:  return "COMING SOON...";
-    case AVAIL_WIP: return "IN PROGRESS";
+    case AVAIL_CS:  return "COMING SOON";
+    case AVAIL_WIP: return "WORK IN PROGRESS";
     default:        return "";
   }
 }

@@ -61,12 +61,12 @@ Timing: `DRIVE_RESEND_MS` 30, `QUEUE_INTERVAL_MS` 50, `TELEMETRY_FRESH_MS` 5000,
 |---|---|
 | Board / core | `esp32:esp32:esp32`, Arduino core 3.3.11 |
 | Libraries | U8g2; BluetoothSerial + Preferences (core) |
-| Last build | **1,137,572 B flash (86%) / 47,276 B RAM (14%)** — v1.2.0 + R-9/R-10 fleet allow-all/mark + R-13 ESP_SER `IP:` line (2026-09-15); R-9 level-2 log strings compile OUT (−1,224 B vs 1,137,912 B) |
+| Last build | **1,141,616 B flash (87%) / 47,276 B RAM (14%)** — v1.3.0 + R-22..R-25 (device-round-3: fleet-bold mark cascade + car-CAPS-driven marks, identity/metadata + vendor splash, web-mode dashboard fit + SSID/AP/IP font-down, held-pending-mode resend), arduino-cli 1.5.1 + core 3.3.11 (2026-09-16) |
 | Command | `arduino-cli compile --fqbn esp32:esp32:esp32`; owner flashes via Arduino IDE (guide F-19) |
 
 ### 6.1 R-8 · Flash headroom analysis (2026-09-14)
 
-**Current:** 1,137,496 B of 1,310,720 B = **86.76% → ~13% headroom (173 kB)**, bound by the
+**Current:** 1,141,616 B of 1,310,720 B = **87.10% → ~13% headroom (169 kB)**, bound by the
 default 1.3 MB no-OTA partition. U8g2 + BluetoothSerial are the fixed majority; there is
 no OTA slot that can be repurposed.
 

@@ -129,7 +129,7 @@ extern bool carAvailMapValid[9];
 void setCarAvailModeToken(const char *modeToken, CarAvail avail);
 void applyCapsMap(const char *caps);
 CarAvail carAvailStatus(int idx);
-// Short mark label for idx: "COMING SOON", "IN PROGRESS", or "" (LIVE / unknown).
+// Short mark label for idx: "COMING SOON", "WORK IN PROGRESS", or "" (LIVE / unknown).
 const char *modeAvailLabel(int idx);
 
 // Send queue timing (queue storage itself lives in comms.cpp)

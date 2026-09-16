@@ -43,6 +43,15 @@ only. A UI module that reads ADC directly will double-consume smoothing state.
 phones/cars mid-discoverable-window and look like "broken Bluetooth" (hard to debug on
 hardware). Any change gets a device A/B note here.
 
+### R-8 · Only MODE tokens are ever held (R-25)
+R-25 holds ONE pending mode request (`pendingModeIdx`) when BT is briefly down and
+flushes it on the next link-up — safety-relevant difference: the hold is only written by
+`sendModeImmediate()` (mode tokens), never by drive paths. Drive/servo/speed commands
+still go through the normal queue (R-4 coalescing) or `sendBTLineImmediate()` (safe-stop,
+R-1) and are NEVER held. A held widget can therefore only change the car's MODE, never
+resume motion. New code must not widen this: any future "held command" must be
+whitelisted to mode/system tokens, with the drive/stall semantics reviewed in `FAILSAFES.md`.
+
 ## Verification matrix (hardware, before closing a milestone)
 
 | # | Check | Pass criteria |

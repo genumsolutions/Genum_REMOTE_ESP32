@@ -12,6 +12,12 @@ extern U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2;
 #define FONT_BIG   u8g2_font_9x18_tf
 #define FONT_SMALL u8g2_font_6x10_tf
 #define FONT_TINY  u8g2_font_5x8_tf
+// R-22 (round-3): bold mark cascade — matches the cars' COMING SOON /
+// WORK IN PROGRESS mark (bold 9x18B → 6x13B → 5x8). Regular screens keep
+// FONT_BIG above.
+#define FONT_MARK_BIG   u8g2_font_9x18B_tr
+#define FONT_MARK_SMALL u8g2_font_6x13B_tr
+#define FONT_MARK_TINY  u8g2_font_5x8_tr
 
 // Layout constants (single source of truth)
 constexpr int TOP_BAR_HEIGHT        = 14;

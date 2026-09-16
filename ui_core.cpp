@@ -154,7 +154,7 @@ static void drawGreetingScreen() {
   u8g2.drawBox(boxX, boxY, boxW, boxH);
   u8g2.setDrawColor(0);
   u8g2.setFont(FONT_BIG);
-  const char *title = "ESP REMOTE";
+  const char *title = FW_NAME;
   char titleBuf[32]; safeCopyStr(titleBuf, title, sizeof(titleBuf));
   clipToWidth(titleBuf, boxW - 12, FONT_BIG);
   int tw = u8g2.getStrWidth(titleBuf);
