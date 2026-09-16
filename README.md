@@ -34,10 +34,23 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 | Board       | ESP32 Dev Module (`esp32:esp32:esp32`, Arduino core 3.3.11)|
 | Language    | Arduino C++ (sketch + `.h`/`.cpp` modules)                 |
 | Libraries   | U8g2 (SH1106 OLED); BluetoothSerial + Preferences (ESP32 core) |
-| Last build  | 1,141,616 B flash (87%), 47,276 B RAM (14%) — compiles clean |
+| Last build  | 1,141,644 B flash (87%), 47,276 B RAM (14%) — compiles clean |
 | Build tool  | `arduino-cli compile --fqbn esp32:esp32:esp32`             |
 
 ## Changelog
+
+### 2026-09-16 — device-round-4 (v1.4.0, R-26/R-27, unreleased)
+
+- **R-26 · ESP_CLI/ESP_SER never flash a COMING SOON mark:** the availability body
+  (`drawAvailMarkBody`) is skipped for web modes in BOTH the preview and the active
+  dashboard, so before the car's CAPS table arrives the fallback cannot paint
+  `COMING SOON` over the web frame (one-frame flash, owner report round-4). The web
+  frame is their status — always rendered instantly. Parked NON-web modes (PATH,
+  OBS_*, MAN, AUTO, BLUETOOTH-parked leaves) keep their CAPS-driven
+  `COMING SOON` / `WORK IN PROGRESS` marks.
+- **R-27 · identity `Esp32 Remote`:** `config.h` FW_NAME `"ESP Remote"` →
+  `"Esp32 Remote"` (v1.4.0) — greeting + OLED header + docs now use the round-4
+  human set; no code path keys off the string.
 
 ### 2026-09-15 — device-round-3 (v1.3.0, R-22..R-25)
 

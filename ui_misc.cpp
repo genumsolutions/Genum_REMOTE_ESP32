@@ -273,7 +273,10 @@ void drawModePreview(int previewIdx) {
   // draws bottom status + sends buffer (mirrors the centered-title path).
   // R-22 (round-3): web modes mark too — ESP_CLI (WIP per car CAPS) shows
   // WORK IN PROGRESS like the car OLED; LIVE ESP_SER yields "" → frame.
-  if (drawAvailMarkBody(previewIdx)) return;
+  // R-26 (round-4): web modes skip the mark ENTIRELY — their frame is their
+  // status. This kills the one-frame COMING SOON flash for ESP_CLI before the
+  // car's CAPS table arrives (fallback availability = COMING SOON).
+  if (!isWebMode && drawAvailMarkBody(previewIdx)) return;
 
   // For preview: show dashboard for BT/AUTO/2WD1M/web modes, otherwise centered title.
   if (isWebMode) {
@@ -334,20 +337,17 @@ void drawDashboard() {
     return;
   }
 
-  // 2026-09-15: mark the ACTIVE mode when the car reports it COMING SOON /
-  // IN PROGRESS (CAPS per-car truth; preview path marks inside drawModePreview).
-  // R-22 (round-3): web modes mark too (ESP_CLI = WIP shows WORK IN PROGRESS;
-  // LIVE ESP_SER yields "" → frame below).
-  if (drawAvailMarkBody(modeIndex)) return;
-
   const char *cmd = (modeIndex >= 0 && modeIndex < MODE_COUNT) ? MODE_CMDS[modeIndex] : nullptr;
 
-  // R-17/R-19: web modes (ESP_SER server / ESP_CLI client) always render their
-  // frame on the ACTIVE dashboard — no gate on `carWifi*` state (was: ESP_SER
-  // only showed the dashboard once SSID/AP arrived, ESP_CLI waited on CAPS).
+  // R-17/R-19/R-26: web modes (ESP_SER server / ESP_CLI client) always render
+  // their frame on the ACTIVE dashboard — no availability gate at all (was:
+  // ESP_SER only showed the dashboard once SSID/AP arrived, ESP_CLI waits on
+  // CAPS). R-26 kills the pre-CAPS COMING SOON flash: their frame is their status.
   const bool isWebMode = cmd && (strcmp(cmd, "ESP_SER") == 0 || strcmp(cmd, "ESP_CLI") == 0);
 
-  // Web modes skip the LIVE mark path — their frame is their status.
+  // Mark the ACTIVE mode when the car reports it COMING SOON / IN PROGRESS
+  // (CAPS per-car truth) — parked NON-web modes only.
+  if (!isWebMode && drawAvailMarkBody(modeIndex)) return;
 
   // For active dashboard: BT, AUTO, 2WD1M and the web modes have dedicated frames.
   if (isWebMode) {

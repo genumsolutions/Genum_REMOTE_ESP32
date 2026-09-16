@@ -1,5 +1,12 @@
 # TODO — Genum_REMOTE_ESP32
 
+> 🔁 **ROUND-4 HANDOFF (2026-09-16):** R-26/R-27 IMPLEMENTED + pushed (v1.4.0,
+> compile 1,141,644 B/87%). Run sheet + failsafe note: `guide/DEVICE-ROUND-4-2026-09-16.md`.
+> Remaining: owner flash + device verify (R-26a/R-27a). Scope:
+> ESP_CLI/ESP_SER no longer flash a COMING SOON availability mark (their frame IS
+> their status), greeting name → `Esp32 Remote`. NO protocol changes; parked
+> non-web modes keep their COMING SOON / WORK IN PROGRESS marks.
+
 > Ordered, actionable. Remote-local items (R-*); shared ecosystem items live in
 > `Genum_WIRELESS_CAR/TRACKS/INTEGRATION.md` (A-*/W-* items) and are referenced, not
 > duplicated. Owner flashes via Arduino IDE; verify headless compile first.
@@ -198,6 +205,22 @@
       (remote v1.2.0) — `config.h` gains `FW_NAME`/`FW_VERSION`/`FW_VENDOR`
       (GENUM SOLUTIONS PVT. LTD.); boot splash shows name + version + vendor;
       README gains a vendor notice. Fleet-shared template: INTEGRATION.md §2d X-7.
+
+## Device-round-4 (owner test report 2026-09-16) — IMPLEMENTED, device verify pending
+
+> Full run sheet: `guide/DEVICE-ROUND-4-2026-09-16.md`. Remote half of the round-4
+> batch; docs BEFORE code. Owner flash + verify gate after push.
+
+- [x] **R-26 · ESP_CLI/ESP_SER: no availability flash** ✅ implemented 2026-09-16
+      (compile PASSED 87% = 1,141,644 B) — `drawDashboard()` and `drawModePreview()`
+      compute `cmd`/`isWebMode` FIRST and skip `drawAvailMarkBody(idx)` for ES
+      ESP_SER/ESP_CLI in both functions — so before the car's CAPS arrives the
+      fallback can no longer paint a one-frame COMING SOON over the web frame.
+      The web frame always renders (R-17/R-19 dashboards). Parked non-web modes
+      keep their CAPS-driven marks. Verify R-26a.
+- [x] **R-27 · Greeting name `Esp32 Remote`** ✅ implemented 2026-09-16 (compile
+      PASSED 87%) — `config.h` FW_NAME `"ESP Remote"` → `"Esp32 Remote"` (v1.4.0);
+      README changelog entry added. No code path keys off the string. Verify R-27a.
 
 ## Device-round-3 (owner test report 2026-09-15) — NOTE LOGGED
 
