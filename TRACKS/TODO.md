@@ -4,6 +4,13 @@
 > `Genum_WIRELESS_CAR/TRACKS/INTEGRATION.md` (A-*/W-* items) and are referenced, not
 > duplicated. Owner flashes via Arduino IDE; verify headless compile first.
 
+> 🔁 **ROUND-3 HANDOFF (2026-09-16):** R-22..R-25 IMPLEMENTED + pushed (`d678691`,
+> v1.3.0, compile 1,141,616 B/87%). Remaining items below are **device-verify or
+> owner-decision only** — R-3 (pair matrix), R-7 (reconnect timing) = physical; R-11
+> (WiFi provisioning from the remote) = DEFERRED plan-only, do NOT implement without
+> owner go. Failsafe run sheet: `guide/DEVICE-ROUND-3-2026-09-15.md` §4 + `guide/FAILSAFES.md`
+> F-25/F-26. Next AI resume point: `guide/SESSION-HANDOFF-2026-09-14.md`.
+
 ## P0 — correctness / docs parity
 
 - [x] **R-1 · README naming mismatch** ✅ resolved 2026-09-14 (v1.1.3)
