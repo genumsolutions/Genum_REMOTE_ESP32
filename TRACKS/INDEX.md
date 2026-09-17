@@ -5,7 +5,7 @@
 > (The remote's own code docs stay in its `README.md` + `ui.md`; this folder tracks
 > *work*, not usage.)
 
-## Status snapshot (2026-09-17 — device-round-9 IMPLEMENTED, compile PASSED, FLASH + OWNER VERIFY PENDING)
+## Status snapshot (2026-09-17 — device-round-9 IMPLEMENTED + PUSHED `e917653`, compile PASSED, FLASH + OWNER VERIFY PENDING)
 
 > ✅ **ROUND-9 (2026-09-17) — R-36 IMPLEMENTED (v1.5.4), compile
 > **PASSED (default partition; size in run-sheet §4)** — v1.5.4 run
