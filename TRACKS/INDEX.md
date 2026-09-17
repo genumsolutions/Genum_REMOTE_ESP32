@@ -5,10 +5,10 @@
 > (The remote's own code docs stay in its `README.md` + `ui.md`; this folder tracks
 > *work*, not usage.)
 
-## Status snapshot (2026-09-17 — device-round-8 IMPLEMENTED, compile PASSED, push pending)
+## Status snapshot (2026-09-17 — device-round-8 IMPLEMENTED, compile PASSED, PUSHED `130c49c`)
 
 > ✅ **ROUND-8 (2026-09-17) — R-35 IMPLEMENTED (v1.5.3), compile **1,145,968 B
-> (87%) / RAM 47,428 B**, push pending** — v1.5.3 run
+> (87%) / RAM 47,428 B**, PUSHED `130c49c`** — v1.5.3 run
 > sheet `guide/DEVICE-ROUND-8-2026-09-17.md`: the left-joystick **SW button is now
 > per-mode** (owner). Old behaviour keyed off `wifiLinked` (network menu when linked, AUTO
 > calibration otherwise). New (`Genum_REMOTE_ESP32.ino:313`):
