@@ -5,7 +5,19 @@
 > (The remote's own code docs stay in its `README.md` + `ui.md`; this folder tracks
 > *work*, not usage.)
 
-## Status snapshot (2026-09-17 — device-round-8 IMPLEMENTED, compile PASSED, PUSHED `130c49c`, FLASHED, owner device-verified)
+## Status snapshot (2026-09-17 — device-round-9 IMPLEMENTED, compile PASSED, FLASH + OWNER VERIFY PENDING)
+
+> ✅ **ROUND-9 (2026-09-17) — R-36 IMPLEMENTED (v1.5.4), compile
+> **PASSED (default partition; size in run-sheet §4)** — v1.5.4 run
+> sheet `guide/DEVICE-ROUND-9-2026-09-17.md` (pairs with wireless v1.7.5 T-66, which
+> now leads the car's `NETW;` list with its OWN protected `WirelessCar_Wifi` — the
+> remote cache must hold **7** names): `NETW_MAX_SAVED` 6→7 (`state.h:90`) and
+> `loadSavedNetworks()` (`state.cpp`) guards each NVS host against empty/too-long/
+> failed `getString()` reads — trims the key instead of silently truncating a stray
+> name into the menu, keeping the first-gap boundary honest. UI is count-driven so no
+> hardcoded 6. Selecting the own network from the menu = `ROUTERS;USE;<name>` → car
+> reverts to its default (T-66). No drive-path/failsafe change (R-1/R-8/R-9/R-10 hold).
+> Owner: flash **remote v1.5.4 first** → wireless v1.7.5 → verify R-36a/b (run-sheet §5).
 
 > ✅ **ROUND-8 (2026-09-17) — R-35 IMPLEMENTED (v1.5.3), compile **1,145,968 B
 > (87%) / RAM 47,428 B**, PUSHED `130c49c`** — v1.5.3 run

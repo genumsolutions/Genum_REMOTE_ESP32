@@ -51,6 +51,28 @@
 > owner go. Failsafe run sheet: `guide/DEVICE-ROUND-3-2026-09-15.md` §4 + `guide/FAILSAFES.md`
 > F-25/F-26. Next AI resume point: `guide/SESSION-HANDOFF-2026-09-14.md`.
 
+## Round-9 (saved-networks menu hardening, 2026-09-17) — v1.5.4 IMPLEMENTED, COMPILE PASSED, FLASH + OWNER VERIFY PENDING
+
+> Docs-first phase complete (run sheet `guide/DEVICE-ROUND-9-2026-09-17.md`). Pairs with
+> wireless v1.7.5 (T-66: the car now leads its `NETW;` list with its OWN protected
+> network `WirelessCar_Wifi` — the remote cache must hold 7 names, not 6).
+> All code landed; headless compile PASSED (default partition — size in run-sheet §4).
+> Owner: flash remote **v1.5.4 first**, then wireless v1.7.5; verify R-36a/b (run-sheet §5).
+
+- [x] **R-36 · Saved-networks load + capacity hardening** ✅ implemented 2026-09-17 —
+      `state.cpp` `loadSavedNetworks()` now guards each NVS host: an empty/too-long/
+      failed `getString()` (≥ `NETW_NAME_LEN`, e.g. a corrupt or hand-written key)
+      trims the key instead of letting `getString()` silently truncate a stray name
+      into the menu; the first-gap boundary stays honest. `NETW_MAX_SAVED` 6→7
+      (`state.h:90`) so the list fits the car's own reserved network + 6 user routers
+      without wrap. UI is count-driven (`ui_connect.cpp` loops) — no hardcoded 6.
+      Selecting the own network from the menu sends `ROUTERS;USE;<name>` → the car
+      reverts to its default (T-66), which is the intended semantics.
+- [x] **v1.5.4 · Version + docs** ✅ `config.h` FW_VERSION 1.5.4; README changelog;
+      INDEX/TODO flipped to implemented; compile **default partition PASSED** (see
+      run-sheet §4). R-1 safe-stop / R-8 whitelist / R-9 truth / R-10 system-token
+      rule untouched.
+
 ## Round-8 (joystick SW per-mode, 2026-09-17) — v1.5.3 IMPLEMENTED, PUSHED, FLASHED, OWNER DEVICE-VERIFIED
 
 > Docs-first phase complete (run sheet + failsafe R-35, `guide/DEVICE-ROUND-8-2026-09-17.md`).

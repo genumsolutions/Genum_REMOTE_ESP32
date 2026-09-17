@@ -34,10 +34,26 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 | Board       | ESP32 Dev Module (`esp32:esp32:esp32`, Arduino core 3.3.11)|
 | Language    | Arduino C++ (sketch + `.h`/`.cpp` modules)                 |
 | Libraries   | U8g2 (SH1106 OLED); BluetoothSerial + Preferences (ESP32 core) |
-| Last build  | 1,145,968 B flash (87%), 47,428 B RAM (14%) — compiles clean (v1.5.3 round-8) |
+| Last build  | 1,146,028 B flash (87%), 47,452 B RAM (14%) — compiles clean (v1.5.4 round-9) |
 | Build tool  | `arduino-cli compile --fqbn esp32:esp32:esp32`             |
 
 ## Changelog
+
+### 2026-09-17 — device-round-9 (v1.5.4, R-36)
+
+> Run sheet: `guide/DEVICE-ROUND-9-2026-09-17.md`. Pairs with wireless v1.7.5 (T-66:
+> the car now leads its `NETW;` list with its OWN protected `WirelessCar_Wifi` — the
+> remote cache must hold 7 names, not 6). No protocol change, no failsafe change
+> (R-1/R-8/R-9/R-10/R-11 hold).
+
+- **R-36 · saved-networks capacity + load hardening:** `NETW_MAX_SAVED` **6 → 7**
+  (`state.h`) so the menu shows the car's own reserved network plus up to 6 user
+  routers without wrap or overflow; the saved-networks menu UI is count-driven, so no
+  hardcoded 6. `loadSavedNetworks()` (`state.cpp`) now guards every NVS host — an
+  empty / too-long (≥ `NETW_NAME_LEN`) / failed `getString()` read trims the key
+  instead of silently truncating a stray name into the menu, keeping the first-gap
+  boundary honest (no wrap on a malformed NETW load). Selecting the own network from
+  the menu sends `ROUTERS;USE;<name>` → the car reverts to its default (T-66).
 
 ### 2026-09-17 — device-round-8 (v1.5.3, R-35)
 

@@ -86,8 +86,9 @@ extern char carWifiIp[36];
 
 // R-31: saved router names (names-only, synced from the car's NETW; packets).
 // Passwords live ONLY on the car; this is a display/UX cache for the remote's
-// SW menu. Max 6 (same as the car's NVS registry cap).
-#define NETW_MAX_SAVED 6
+// SW menu. R-36 (round-9): 6 user slots + 1 slot for the car's OWN, protected
+// network (WirelessCar_Wifi) that the car now leads its NETW; list with.
+#define NETW_MAX_SAVED 7
 #define NETW_NAME_LEN 20
 extern char savedNetworks[NETW_MAX_SAVED][NETW_NAME_LEN];
 extern int savedNetworksCount;

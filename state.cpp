@@ -491,7 +491,15 @@ void loadSavedNetworks() {
     for (int i = 0; i < NETW_MAX_SAVED; ++i) {
       char k[8]; snprintf(k, sizeof(k), "wifi%d", i);
       if (!prefs.isKey(k)) break; // entries are contiguous; stop at the first gap
-      prefs.getString(k, savedNetworks[i], NETW_NAME_LEN);
+      // R-36 (round-9): guard against a too-long/corrupt host. getString()
+      // would silently truncate at NETW_NAME_LEN and leave a stray name in the
+      // menu; trim the key so the FIRST gap stays an honest boundary.
+      size_t blen = prefs.getBytesLength(k);
+      if (blen == 0 || blen > NETW_NAME_LEN - 1 || !prefs.getString(k, savedNetworks[i], NETW_NAME_LEN)) {
+        savedNetworks[i][0] = '\0';
+        prefs.remove(k);
+        continue;
+      }
       if (savedNetworks[i][0]) ++savedNetworksCount;
     }
     prefs.end();
