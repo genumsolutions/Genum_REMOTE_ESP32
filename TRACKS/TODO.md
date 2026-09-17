@@ -1,5 +1,13 @@
 # TODO — Genum_REMOTE_ESP32
 
+> 🔄 **ROUND-8 HANDOFF (2026-09-17, CODE+COMPILE DONE — v1.5.3, compile 1,145,968 B/87%):**
+> R-35 DONE — the left-joystick SW button is now **per-mode** (`Genum_REMOTE_ESP32.ino:313`):
+> `modeIndex == MODE_ESP_SER` → saved-networks menu; `modeIndex == autoIdx || inputMode ==
+> INPUT_AUTO` → PID calibration toggle; any other mode → nothing. The old `wifiLinked`
+> gate is dropped. Run sheet + failsafe: `guide/DEVICE-ROUND-8-2026-09-17.md`. Remaining:
+> owner flash + verify R-35a..c (+ R-33a..d regression). No drive-path or
+> failsafe change (R-1/R-8/R-9 hold).
+
 > ✅ **ROUND-7 HANDOFF (2026-09-17, IMPLEMENTED — v1.5.2, compile 1,145,980 B/87%, RAM 47,428 B):**
 > R-34 DONE — `processDriveForCurrentMode()` (`.ino:547`) is now gated on
 > `uiIsDashboard() && inputMode == INPUT_DRIVE && !uiIsReturnConfirmationActive() && !uiIsNetworkMenu()`.
@@ -41,6 +49,23 @@
 > (WiFi provisioning from the remote) = DEFERRED plan-only, do NOT implement without
 > owner go. Failsafe run sheet: `guide/DEVICE-ROUND-3-2026-09-15.md` §4 + `guide/FAILSAFES.md`
 > F-25/F-26. Next AI resume point: `guide/SESSION-HANDOFF-2026-09-14.md`.
+
+## Round-8 (joystick SW per-mode, 2026-09-17) — v1.5.3 IMPLEMENTED — compile PASSED 87% = 1,145,968 B; DEVICE VERIFY PENDING
+
+> Docs-first phase complete (run sheet + failsafe R-35, `guide/DEVICE-ROUND-8-2026-09-17.md`).
+> Code landed; headless compile PASSED (default partition 1,145,968 B / 87%, RAM 47,428 B).
+> Owner flash/verify R-35a..R-35c pending.
+
+- [x] **R-35 · Left-joystick SW per-mode routing** ✅ implemented 2026-09-17 — the SW
+      handler (`Genum_REMOTE_ESP32.ino:313`) no longer keys off `wifiLinked`. New:
+      `modeIndex == MODE_ESP_SER` → `uiEnterNetworkMenu()` (saved networks; webserver mode
+      only); `modeIndex == autoIdx || inputMode == INPUT_AUTO` → PID calibration toggle;
+      any other mode → nothing. Network menu + calibration entry points unchanged
+      (`ui_connect.cpp` `uiEnterNetworkMenu`, `uiEnterCalibration`) — only the routing that
+      chooses between them changed. R-1/R-8/R-9 + R-33 window untouched.
+- [x] **v1.5.3 · Version + docs** ✅ `config.h` FW_VERSION 1.5.3; README changelog;
+      INDEX/TODO flipped to implemented; compile **default partition PASSED 1,145,968 B
+      (87%) / RAM 47,428 B (14%)**.
 
 ## Round-5 (owner report + saved-networks, 2026-09-16) — v1.5.0 IMPLEMENTED — compile PASSED 87% = 1,145,360 B; DEVICE VERIFY PENDING
 

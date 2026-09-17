@@ -67,8 +67,9 @@ The left-joystick SW saved-networks menu emits `ROUTERS;USE;<ssid>` (and the par
 `REQ_NETW`) via `sendBTLineImmediate()` — a SYSTEM token that can only switch the car's
 Wi-Fi router, never drive or stall. It shares R-8's "held/whitelist" discipline: it must
 never send drive letters, and it must never reset the safe-stop path. Passwords are never
-stored on the remote — only names; switching uses the car's stored pair. The SW edge
-keeps its AUTO-calibration role whenever a network-capable car is NOT linked.
+stored on the remote — only names; switching uses the car's stored pair. (Round-8/R-35
+narrowed WHEN the SW edge opens this menu — ESP_SER mode only; see R-12. The old
+"otherwise AUTO-calibration" fallback is superseded there.)
 
 ### R-11 · A mode only changes on user commit or confirming car truth (round-6, R-33)
 `modeIndex` may change only via (a) `beginModeChange()` on an explicit user Select,
@@ -81,6 +82,15 @@ This bounds R-9: car truth wins once it *changes*, but a stale pre-change echo c
 rewrite the mode or the persisted `lastMode`/`pM` values. The window may revert the
 displayed mode but must never emit a drive command, delay safe-stop, or widen R-8's
 held-token whitelist.
+
+### R-12 · Joystick SW is per-mode (round-8, R-35)
+The left-joystick SW button routes by the current mode: `modeIndex == MODE_ESP_SER` →
+`uiEnterNetworkMenu()`; else `modeIndex == autoIdx || inputMode == INPUT_AUTO` →
+PID-calibration toggle; any other mode → nothing. The `wifiLinked` gate is
+dropped, so the network menu cannot appear outside webserver mode and calibration never
+requires a WiFi link. This is an entry-point routing change only: R-10's token discipline
+(`ROUTERS;USE;<ssid>` system token, names only) still governs what the network menu sends;
+R-1 safe-stop, R-8's held-token whitelist and R-11's mode-change window are untouched.
 
 ## Verification matrix (hardware, before closing a milestone)
 

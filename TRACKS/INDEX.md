@@ -5,7 +5,18 @@
 > (The remote's own code docs stay in its `README.md` + `ui.md`; this folder tracks
 > *work*, not usage.)
 
-## Status snapshot (2026-09-17 — device-round-7 IMPLEMENTED, compile PASSED, push PENDING)
+## Status snapshot (2026-09-17 — device-round-8 IMPLEMENTED, compile PASSED, push pending)
+
+> ✅ **ROUND-8 (2026-09-17) — R-35 IMPLEMENTED (v1.5.3), compile **1,145,968 B
+> (87%) / RAM 47,428 B**, push pending** — v1.5.3 run
+> sheet `guide/DEVICE-ROUND-8-2026-09-17.md`: the left-joystick **SW button is now
+> per-mode** (owner). Old behaviour keyed off `wifiLinked` (network menu when linked, AUTO
+> calibration otherwise). New (`Genum_REMOTE_ESP32.ino:313`):
+> `modeIndex == MODE_ESP_SER` → saved-networks menu; `modeIndex == autoIdx || inputMode ==
+> INPUT_AUTO` → PID calibration toggle; any other mode → nothing. The `wifiLinked` gate is
+> dropped (the network menu is only meaningful in ESP_SER; calibration no longer needs a
+> WiFi link). R-1/R-8/R-9 + R-33 window unchanged, no drive-path/failsafe change. Owner
+> gate: flash + verify R-35a..R-35c (+ R-33a..d regression).
 
 > ✅ **ROUND-7 (2026-09-17) — R-34 IMPLEMENTED (v1.5.2), compile **1,145,980 B
 > (87%) / RAM 47,428 B**, push PENDING** — v1.5.2 run

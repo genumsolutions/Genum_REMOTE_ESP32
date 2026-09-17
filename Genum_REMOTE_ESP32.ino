@@ -311,8 +311,13 @@ void loop() {
     }
 
     if (joySwPressedEdge && uiIsDashboard()) {
-      // R-32: WiFi-car → saved-networks menu; no WiFi → AUTO calibration.
-      if (wifiLinked) {
+      // R-35 (round-8, owner): joystick SW is per-mode.
+      //   MODE_ESP_SER (webserver)  -> saved-networks menu
+      //   AUTO                       -> PID calibration toggle
+      //   any other mode             -> nothing
+      // The old wifiLinked gate is dropped: the network menu only makes sense in
+      // ESP_SER, and calibration must not require a WiFi link.
+      if (modeIndex == MODE_ESP_SER) {
         uiEnterNetworkMenu();
       } else if (modeIndex == autoIdx || inputMode == INPUT_AUTO) {
         if (!uiIsCalibrating()) {

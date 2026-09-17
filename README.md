@@ -34,10 +34,23 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 | Board       | ESP32 Dev Module (`esp32:esp32:esp32`, Arduino core 3.3.11)|
 | Language    | Arduino C++ (sketch + `.h`/`.cpp` modules)                 |
 | Libraries   | U8g2 (SH1106 OLED); BluetoothSerial + Preferences (ESP32 core) |
-| Last build  | 1,145,980 B flash (87%), 47,428 B RAM (14%) — compiles clean |
+| Last build  | 1,145,968 B flash (87%), 47,428 B RAM (14%) — compiles clean (v1.5.3 round-8) |
 | Build tool  | `arduino-cli compile --fqbn esp32:esp32:esp32`             |
 
 ## Changelog
+
+### 2026-09-17 — device-round-8 (v1.5.3, R-35)
+
+> Run sheet: `guide/DEVICE-ROUND-8-2026-09-17.md`. No protocol change, no failsafe
+> change (R-1/R-8/R-9/R-11 hold).
+
+- **R-35 · joystick SW is per-mode:** the left-joystick SW edge (`Genum_REMOTE_ESP32.ino`)
+  no longer keys off `wifiLinked`. It now routes by the current mode — `MODE_ESP_SER` →
+  the saved-networks menu; `modeIndex == autoIdx || inputMode == INPUT_AUTO` → the PID
+  calibration toggle; any other mode → nothing. The saved-networks menu is therefore only
+  reachable in webserver mode, and AUTO calibration no longer requires a WiFi link. Entry
+  points (`uiEnterNetworkMenu`, `uiEnterCalibration`) are unchanged — only the routing
+  between them changed; the network menu still emits only `ROUTERS;USE;<ssid>` (R-10).
 
 ### 2026-09-17 — device-round-7 (v1.5.2, R-34)
 
