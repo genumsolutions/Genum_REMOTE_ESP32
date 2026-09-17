@@ -5,7 +5,17 @@
 > (The remote's own code docs stay in its `README.md` + `ui.md`; this folder tracks
 > *work*, not usage.)
 
-## Status snapshot (2026-09-17 — device-round-9 IMPLEMENTED + PUSHED `e917653`, compile PASSED, FLASH + OWNER VERIFY PENDING)
+## Status snapshot (2026-09-17 — device-round-10 FLASHED OTA CAPABILITY v1.6.0, USB FLASHED COM8, OWNER VERIFY PENDING)
+
+> ✅ **ROUND-10 (2026-09-17) — R-37 IMPLEMENTED + FLASHED (v1.6.0), compile
+> **PASSED min_spiffs — 1,752,323 B (89%) / 73,004 B RAM (22%)** — v1.6.0 run
+> sheet `guide/DEVICE-ROUND-10-2026-09-17.md`: always-on OTA — softAP
+> `ESP32_Remote_OTA` + ArduinoOTA (`esp32-remote:3232`, password `OTA_PASSWORD`).
+> Partition switched default → `min_spiffs` (1.9 MB APP x2 OTA slots / 128 KB SPIFFS);
+> NVS unchanged (0x9000) → settings survive. OTA `onStart` → `safeStopAndClearQueue()`
+> (FAILSAFE R-13). First (only) USB flash at COM8/115200, hash-verified.
+> **This is the last cable flash** — every later remote update is OTA.
+> Owner: verify OTA-1..OTA-5 (run-sheet §5); then wireless v1.7.5 → app OTA.
 
 > ✅ **ROUND-9 (2026-09-17) — R-36 IMPLEMENTED (v1.5.4), compile
 > **PASSED (default partition; size in run-sheet §4)** — v1.5.4 run
@@ -109,13 +119,13 @@
 
 | Item | Value |
 |---|---|
-| Firmware version | **v1.5.2 (ROUND-7, compile PASSED 2026-09-17, 87% / RAM 47,428 B):** + R-34 gate the 2WD1M analog emitter (`processDriveForCurrentMode()`) behind `uiIsDashboard() && inputMode==INPUT_DRIVE && !return-confirmation && !network-menu` — no SPD/SERVO flood through the mode-commit window (instant mode change OUT of 2WD1M) — on top of v1.5.1 R-33 **1,145,980 B (R-28..R-32 round-5 on top of the v1.3.0 baseline below)** |
+| Firmware version | **v1.6.0 (ROUND-10, flashed 2026-09-17 via USB COM8 — OTA-enabled, 89% / RAM 73,004 B):** + R-37 always-on OTA (softAP `ESP32_Remote_OTA` + ArduinoOTA `esp32-remote:3232`, password `OTA_PASSWORD`; OTA `onStart` → `safeStopAndClearQueue()` FAILSAFE R-13); partition default → `min_spiffs` (1.9 MB APP x2 OTA slots/128 KB SPIFFS), NVS 0x9000 unchanged → settings survive. **USB is retired from the next flash onward.** — on top of v1.5.4 R-36 / v1.5.3 R-35 / v1.5.2 R-34 / v1.5.1 R-33 / v1.5.0 R-28..R-32 |
 | Role | Bluetooth SPP **master** remote; 2 joysticks + Select/Back + SH1106 OLED |
 | Modes offered | 9 (`MODE_CMDS[]`): 4WD4M (ex-BT, alias kept), ESP_SER, PATH, OBS_US, OBS_IR, MAN, AUTO, ESP_CLI, 2WD1M |
 | Primary pairing | 2WD1M car (signed `SPD` + `SERVO`); also drives BT/AUTO-capable cars incl. self-balance |
 | Safe behavior | safe-stop (`SPD0`+`SERVO90`) + queue clear on disconnect / stale telemetry; silent auto-reconnect ×4 then prompt; stale-telemetry UX: `TELEM STALE` warn at 5 s → `TELEM LOST - STOP` + safe-stop at 15 s (once per episode, R-5); warning is sticky — local UI actions cannot overwrite it until recovery/disconnect (v1.1.6) |
 | Persistence | Preferences ns `remote_cfg` (joystick calibration) + `remote` (PID, speed, mode, steer) |
-| Build | **1,145,980 B flash (87%) / 47,428 B RAM (14%)** — v1.5.2 + R-34 (device-round-7: gate 2WD1M analog emitter behind the driving UI so the mode-commit window stays quiet), `arduino-cli compile --fqbn esp32:esp32:esp32` |
+| Build | **1,752,323 B flash (89%) / 73,004 B RAM (22%)** — v1.6.0 + R-37 (round-10: always-on OTA + min_spiffs dual-OTA partition, NVS 0x9000 preserved), `arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=min_spiffs"` |
 | Log gates | ✅ **R-9 (2026-09-14):** `FW_LOG_LEVEL`/`FW_LOG_VERBOSE` in config.h — 30 Serial calls swept, level-2 strings compile OUT (−1,224 B); full R-8 headroom analysis in CATALOG.md §6.1 |
 
 ## File map

@@ -92,6 +92,15 @@ requires a WiFi link. This is an entry-point routing change only: R-10's token d
 (`ROUTERS;USE;<ssid>` system token, names only) still governs what the network menu sends;
 R-1 safe-stop, R-8's held-token whitelist and R-11's mode-change window are untouched.
 
+### R-13 · OTA never moves the car (round-10, R-37)
+The always-on OTA listener (`ESP32_Remote_OTA` softAP + ArduinoOTA) issues the standard
+safe-stop the instant a firmware update starts: the `onStart` handler calls
+`safeStopAndClearQueue()` (SPD0 + SERVO90 + queue clear, comms.cpp), so a flash can never
+leave the car powered mid-update — same contract as a disconnect (R-1). The AP is open
+(join freely) but the OTA upload itself is guarded by `OTA_PASSWORD` so bystanders can't
+overwrite firmware; a power-loss mid-flash falls back to the previous build via the dual-OTA
+partition layout, and a full recovery re-flash over USB is always possible.
+
 ## Verification matrix (hardware, before closing a milestone)
 
 | # | Check | Pass criteria |

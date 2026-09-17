@@ -1,5 +1,16 @@
 # TODO — Genum_REMOTE_ESP32
 
+> ✅ **ROUND-10 HANDOFF (2026-09-17, IMPLEMENTED + FLASHED OVER USB ONCE — v1.6.0):**
+> R-37 DONE — **the cable is retired.** Always-on OTA: softAP `ESP32_Remote_OTA` +
+> ArduinoOTA (hostname `esp32-remote`, port 3232, upload password `OTA_PASSWORD`) started in
+> `setup()` (`initOta()`), `ArduinoOTA.handle()` in `loop()`; OTA `onStart` → `safeStopAndClearQueue()`
+> (FAILSAFE R-1). Partition scheme **default → `min_spiffs`** (1.9 MB APP x2 OTA slots/
+> 128 KB SPIFFS) — **supersedes the stale "no OTA slot" claim in CATALOG.md §6.1/R-8**;
+> NVS offset 0x9000 unchanged → all settings (calibration, speed/steer/mode, R-36 cache) persist.
+> Build grew to **1,752,323 B (89%) / RAM 73,004 B (22%)**. First (only) USB flash done at
+> COM8, 115200, hash-verified. Run sheet: `guide/DEVICE-ROUND-10-2026-09-17.md`. Next-time
+> flash procedure (documented): join `ESP32_Remote_OTA`, upload via Arduino IDE network port / arduino-cli.
+
 > ✅ **ROUND-8 HANDOFF (2026-09-17, DONE — pushed `130c49c`, flashed, owner device-verified — v1.5.3):**
 > R-35 DONE — the left-joystick SW button is now **per-mode** (`Genum_REMOTE_ESP32.ino:313`):
 > `modeIndex == MODE_ESP_SER` → saved-networks menu; `modeIndex == autoIdx || inputMode ==

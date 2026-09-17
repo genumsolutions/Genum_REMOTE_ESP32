@@ -60,15 +60,26 @@ Timing: `DRIVE_RESEND_MS` 30, `QUEUE_INTERVAL_MS` 50, `TELEMETRY_FRESH_MS` 5000,
 | Item | Value |
 |---|---|
 | Board / core | `esp32:esp32:esp32`, Arduino core 3.3.11 |
-| Libraries | U8g2; BluetoothSerial + Preferences (core) |
-| Last build | **1,145,960 B flash (87%) / 47,428 B RAM (14%)** — v1.5.1 + R-33 (device-round-6: bounded mode-change window — stale in-flight `STATE;MODE=` echo skipped while pending, bounded resend 3×/700 ms, `MODE_CHANGE_GRACE_MS` 2500 ms timeout + matching `UNKNOWN_MODE` NACK revert; `savePersistentState()` persists user intent only), arduino-cli 1.5.1 + core 3.3.11 (2026-09-17) |
-| Command | `arduino-cli compile --fqbn esp32:esp32:esp32`; owner flashes via Arduino IDE (guide F-19) |
+| Partition | **`min_spiffs`** since round-10/R-37 (v1.6.0): **1.9 MB APP × 2 OTA slots + 128 KB SPIFFS** (`PartitionScheme=min_spiffs`) |
+| Libraries | U8g2; BluetoothSerial + WiFi + ArduinoOTA + Preferences (core) |
+| Last build | **1,752,323 B flash (89%) / 73,004 B RAM (22%)** — v1.6.0 + R-37 (round-10: always-on OTA — softAP `ESP32_Remote_OTA` + ArduinoOTA on 3232, hostname `esp32-remote`; `onStart` → `safeStopAndClearQueue()` FAILSAFE R-1; partition switched default → min_spiffs, NVS keeps offset 0x9000 so settings persist), arduino-cli 1.5.2-rc.1 + core 3.3.11 (2026-09-17) |
+| Command | `arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=min_spiffs"`; first flash via USB (COM port, 115200), every later update OTA (see README "Flash via OTA") |
 
-### 6.1 R-8 · Flash headroom analysis (2026-09-14)
+### 6.1 R-8 · Flash headroom analysis (2026-09-14) — SUPERSEDED by R-37
 
-**Current:** 1,141,644 B of 1,310,720 B = **87.10% → ~13% headroom (169 kB)**, bound by the
-default 1.3 MB no-OTA partition. U8g2 + BluetoothSerial are the fixed majority; there is
-no OTA slot that can be repurposed.
+**R-37 rewritten this analysis (2026-09-17):** the claim that the remote has "no OTA slot
+that can be repurposed" was **inaccurate** — the default ESP32 table already contained OTA
+slots (1.2 MB × 2); the real limit was slot *size*, not OTAs existence. Switching to
+`min_spiffs` gives **1.875 MB app slots with true dual-OTA** (a failed update falls back to
+the previous firmware) for **+606 kB of headroom trade** (spent on WiFi + ArduinoOTA:
+1,141,644 B → 1,752,323 B). NVS stays at fixed `0x9000`, so the partition change is
+data-lossless; SPIFFS shrank 1.5 MB → 128 KB but the remote never used it.
+
+**Original analysis (kept for history), now stale:**
+we said the build sat at 87.10% (~169 kB headroom) bound by a "1.3 MB no-OTA partition" and
+that `huge_app` was the escalation lever. R-37's `min_spiffs` move achieved dual-OTA at 89%
+— `huge_app` remains the *next* lever (3 MB, no-OTA) only if a future feature pushes past
+~95%.
 
 **Cost of the R-9 offsets already realized:** −1,224 B flash (level-2 strings now `#if`'d).
 

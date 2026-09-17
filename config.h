@@ -9,8 +9,19 @@
 
 // ---- R-14 project identity (single source; boot splash + docs) ----
 #define FW_NAME    "Esp32 Remote"
-#define FW_VERSION "1.5.4"
+#define FW_VERSION "1.6.0"
 #define FW_VENDOR  "GENUM SOLUTIONS PVT. LTD."
+
+// ---- R-37 OTA (over-the-air) update identity (round-10, v1.6.0) ----
+// The remote runs an ALWAYS-ON softAP + ArduinoOTA listener so every future
+// firmware update is delivered over Wi-Fi - no USB cable. Partition scheme must
+// be "Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS)" (min_spiffs): dual
+// 1.875 MB OTA slots; NVS offset 0x9000 is unchanged so all settings survive.
+#define OTA_AP_SSID     "ESP32_Remote_OTA"
+#define OTA_HOSTNAME    "esp32-remote"
+#define OTA_AP_PASS     ""              // open AP: join freely (see OTA_PASSWORD)
+#define OTA_PASSWORD    "1234"          // upload auth in the flashing tool
+#define OTA_PORT        3232
 
 // ---- R-9 serial log gates (fleet parity with Genum_WIRELESS_CAR T-15) ----
 // FW_LOG_LEVEL 1: always-on warnings/errors only. Set to 2 to also compile in

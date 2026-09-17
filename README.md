@@ -32,14 +32,33 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 | Item        | Value                                                      |
 |-------------|------------------------------------------------------------|
 | Board       | ESP32 Dev Module (`esp32:esp32:esp32`, Arduino core 3.3.11)|
+| Partition   | `PartitionScheme=min_spiffs` — 1.9 MB APP x2 OTA slots + 128 KB SPIFFS |
 | Language    | Arduino C++ (sketch + `.h`/`.cpp` modules)                 |
-| Libraries   | U8g2 (SH1106 OLED); BluetoothSerial + Preferences (ESP32 core) |
-| Last build  | 1,146,028 B flash (87%), 47,452 B RAM (14%) — compiles clean (v1.5.4 round-9) |
-| Build tool  | `arduino-cli compile --fqbn esp32:esp32:esp32`             |
+| Libraries   | U8g2 (SH1106 OLED); BluetoothSerial + WiFi + ArduinoOTA + Preferences (ESP32 core) |
+| Last build  | 1,752,323 B flash (89%), 73,004 B RAM (22%) — compiles clean (v1.6.0 round-10, R-37 OTA) |
+| Build tool  | `arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=min_spiffs"` |
+| First flash | USB once (`arduino-cli upload ... --port COMx` at 115200); every later update is OTA |
 
 ## Changelog
 
-### 2026-09-17 — device-round-9 (v1.5.4, R-36)
+### 2026-09-17 — round-10 (v1.6.0, R-37 OTA)
+
+> Run sheet: `guide/DEVICE-ROUND-10-2026-09-17.md`. **The cable is retired.** From this
+> build onward the remote runs an always-on Wi-Fi softAP + ArduinoOTA listener, so every
+> future firmware update is delivered over the air (see [Flash via OTA](#flash-via-ota)).
+> No protocol change, no failsafe change — R-1/R-8/R-9/R-10/R-11 hold.
+
+- **R-37 · always-on OTA support:** `WiFi.h` + `ArduinoOTA.h` added; `initOta()`
+  (`Genum_REMOTE_ESP32.ino`) starts softAP **`ESP32_Remote_OTA`** (open AP, upload
+  password `OTA_PASSWORD`, hostname `esp32-remote`, port 3232) in `setup()`;
+  `ArduinoOTA.handle()` runs every `loop()`. Partition scheme switched **default →
+  `min_spiffs`** (1.9 MB app × 2 OTA slots + 128 KB SPIFFS; was 1.2 MB × 2 + 1.5 MB
+  SPIFFS) — the remote never used SPIFFS, and NVS stays at fixed offset `0x9000`, so
+  **all settings survive the partition change** (calibration, speed/steer/mode, R-36
+  saved-networks cache). OTA `onStart` issues the standard safe-stop
+  `safeStopAndClearQueue()` (SPD0 + SERVO90 + queue clear) so wheels can't move mid-flash
+  (FAILSAFE R-1). Build grew to **1,752,323 B (89%) / RAM 73,004 B (22%)** — the first
+  flash (the only cable flash) was done at COM8/115200, hash-verified.
 
 > Run sheet: `guide/DEVICE-ROUND-9-2026-09-17.md`. Pairs with wireless v1.7.5 (T-66:
 > the car now leads its `NETW;` list with its OWN protected `WirelessCar_Wifi` — the
@@ -283,6 +302,35 @@ Compile: **1,141,616 B flash (87%), 47,276 B RAM (14%)** — clean.
   longer drops auth events. Car side: server keeps `ESP_SPP_SEC_NONE` and sets
   the same PIN via `SerialBT.setPin()`.
 
+## Flash via OTA (v1.6.0+)
+
+From v1.6.0 the remote is flashed **over Wi-Fi — no cable, forever**. The remote
+always hosts a small open AP; the BT controller to the cars keeps working while
+it is up (ESP32 Wi-Fi + BT coexist), and an OTA update issues a safe-stop the
+moment it starts.
+
+**Next-time procedure (exactly):**
+
+1. Power on the remote (or leave it on — the AP is always up).
+2. On your computer/phone, join the Wi-Fi network **`ESP32_Remote_OTA`** (open, no
+   password). The remote keeps its own IP `192.168.4.1` by default.
+3. Upload the new `.bin`:
+   - **Arduino IDE 2.x:** the remote appears as a **network port** `esp32-remote`
+     (Tools ▸ Port ▸ Network ports). Set *Tools ▸ Partition Scheme ▸ Minimal
+     SPIFFS (1.9MB APP with OTA/128KB SPIFFS)*, check *Tools ▸ Enable OTA
+     upload*, then Upload as usual.
+   - **arduino-cli:** `& arduino-cli upload "E:\...\Genum_REMOTE_ESP32" --fqbn
+     "esp32:esp32:esp32:PartitionScheme=min_spiffs" --port "esp32-remote"`
+     (or the IP if mDNS isn't resolving).
+   - **espota.py fallback:** `python espota.py -i 192.168.4.1 -p 3232 -a <OTA_PASSWORD> -f firmware.bin`
+4. The remote reboots into the new build. If anything goes wrong mid-flash, the
+   dual-OTA layout falls back to the previously working firmware automatically.
+
+Notes: the AP is open so you can join it; the upload itself is guarded by
+`OTA_PASSWORD` (`config.h`). Give the remote ~10 s after power-on before the AP
+is served. If you ever brick the OTA path (power loss mid-upload), a **USB**
+re-flash always still works — use the first-flash command in Build Metadata.
+
 ## Quick Start
 
 Prerequisites:
@@ -296,7 +344,12 @@ Build:
    `Remote_V10_0_2___V7_0_3_two_joys__V1.1.1_2WD1M_3_0_0` name is retired —
    see the 2026-09-14 changelog entry for the rename decision).
 2. Verify pin assignments in `config.h` match your wiring.
-3. Compile and upload to the ESP32.
+3. Compile and upload to the ESP32. First flash uses the USB cable:
+   ```
+   arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=min_spiffs"
+   arduino-cli upload   --fqbn "esp32:esp32:esp32:PartitionScheme=min_spiffs,UploadSpeed=115200" --port COMx
+   ```
+   (Every later flash is OTA — see [Flash via OTA](#flash-via-ota).)
 
 First boot:
 - If no stored calibration exists the joysticks auto-calibrate — keep them

@@ -31,6 +31,11 @@
 #include "ui.h"
 #include <math.h>
 
+#if defined(ARDUINO_ARCH_ESP32)
+#include <WiFi.h>
+#include <ArduinoOTA.h>
+#endif
+
 static TopField currentTopField = TOP_NONE;
 static inline void setTopFieldLocal(TopField f) { currentTopField = f; uiSetTopField(f); }
 
@@ -69,6 +74,35 @@ static void sendDirectionImmediate(Direction d) {
   }
 }
 
+// ---- R-37 OTA support (round-10, v1.6.0): always-on softAP + ArduinoOTA ----
+// Starts a small open Wi-Fi AP (OTA_AP_SSID). While it is up the remote keeps
+// its normal Bluetooth master behaviour (BT + Wi-Fi coexist on the ESP32), so
+// the flash can be done from any UI state without disturbing car control.
+// On an update start the standard safe-stop is issued (FAILSAFE R-1: SPD0 +
+// SERVO90 + queue clear) so wheels can't move mid-flash.
+static void initOta() {
+#if defined(ARDUINO_ARCH_ESP32)
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(OTA_AP_SSID, OTA_AP_PASS);
+
+  ArduinoOTA.setHostname(OTA_HOSTNAME);
+  ArduinoOTA.setPort(OTA_PORT);
+  ArduinoOTA.setPassword(OTA_PASSWORD);
+  ArduinoOTA.onStart([]() {
+    FW_LOG("[OTA] Update beginning - issuing safe stop...\n");
+    safeStopAndClearQueue();
+  });
+  ArduinoOTA.onEnd([]() { FW_LOG("[OTA] Complete\n"); });
+  ArduinoOTA.onError([](ota_error_t err) {
+    FW_LOG("[OTA] Error code %u\n", (unsigned)err);
+  });
+  ArduinoOTA.begin();
+  FW_LOG("[OTA] %s up on %s:%u\n", OTA_AP_SSID, OTA_HOSTNAME, OTA_PORT);
+#else
+  FW_LOG("[OTA] disabled (non-ESP32 build)\n");
+#endif
+}
+
 void setup() {
   Serial.begin(115200);
   delay(100);
@@ -78,12 +112,17 @@ void setup() {
   initUI();
   initHardware();
   initComms();
+  initOta();
 
   displayNeedsUpdate = true;
 }
 
 void loop() {
   unsigned long loopStart = millis();
+
+#if defined(ARDUINO_ARCH_ESP32)
+  ArduinoOTA.handle();
+#endif
 
   processIncomingBT();
   uiTick();
