@@ -35,11 +35,30 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 | Partition   | `PartitionScheme=min_spiffs` — 1.9 MB APP x2 OTA slots + 128 KB SPIFFS |
 | Language    | Arduino C++ (sketch + `.h`/`.cpp` modules)                 |
 | Libraries   | U8g2 (SH1106 OLED); BluetoothSerial + WiFi + ArduinoOTA + Preferences (ESP32 core) |
-| Last build  | 1,752,323 B flash (89%), 73,004 B RAM (22%) — compiles clean (v1.6.0 round-10, R-37 OTA) |
+| Last build  | 1,752,091 B flash (89%), 73,004 B RAM (22%) — compiles clean (v1.6.1 round-13, R-38 web-mode telemetry typography) |
 | Build tool  | `arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=min_spiffs"` |
 | First flash | USB once (`arduino-cli upload ... --port COMx` at 115200); every later update is OTA |
 
 ## Changelog
+
+### 2026-09-17 — round-13 (v1.6.1, R-38)
+
+> Run sheet: `guide/DEVICE-ROUND-13-2026-09-17.md`. Owner request: the webserver-mode
+> telemetry data font must be **standard, fit the available space, and be consistent +
+> unified in size/style**. Display-only change — no protocol change, no drive-path
+> change, no failsafe change (R-1/R-8/R-9/R-10/R-11/R-13 hold). Delivered via **OTA**
+> (USB retired at round-10).
+
+- **R-38 · web-mode telemetry typography unified:** the ESP_SER (webserver-mode)
+  dashboard's SSID / AP / IP rows — which used to auto-switch between 6x10 and 5x8
+  per line (long names shrank, short names stayed big) — now render through ONE
+  standard helper (`drawWebDataRow()`: **FONT_TINY 5x8**, fixed **9 px row rhythm**,
+  `"Label: value"` style). The ESP_CLI (client) frame uses the exact same font +
+  rhythm for its SSID/AP/IP rows; its role header just pushes those rows down one
+  row. Every webserver-mode telemetry line sits fully inside the body (y 14..54) —
+  last baseline 44 (server) / 51 (client), none under the bottom status bar.
+  `clipToWidth()` remains only as a last-resort safety net, never the font-switcher.
+  Build: **1,752,091 B (89%) / RAM 73,004 B (22%)**.
 
 ### 2026-09-17 — round-10 (v1.6.0, R-37 OTA)
 

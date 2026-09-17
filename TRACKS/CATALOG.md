@@ -62,7 +62,7 @@ Timing: `DRIVE_RESEND_MS` 30, `QUEUE_INTERVAL_MS` 50, `TELEMETRY_FRESH_MS` 5000,
 | Board / core | `esp32:esp32:esp32`, Arduino core 3.3.11 |
 | Partition | **`min_spiffs`** since round-10/R-37 (v1.6.0): **1.9 MB APP × 2 OTA slots + 128 KB SPIFFS** (`PartitionScheme=min_spiffs`) |
 | Libraries | U8g2; BluetoothSerial + WiFi + ArduinoOTA + Preferences (core) |
-| Last build | **1,752,323 B flash (89%) / 73,004 B RAM (22%)** — v1.6.0 + R-37 (round-10: always-on OTA — softAP `ESP32_Remote_OTA` + ArduinoOTA on 3232, hostname `esp32-remote`; `onStart` → `safeStopAndClearQueue()` FAILSAFE R-1; partition switched default → min_spiffs, NVS keeps offset 0x9000 so settings persist), arduino-cli 1.5.2-rc.1 + core 3.3.11 (2026-09-17) |
+| Last build | **1,752,091 B flash (89%) / 73,004 B RAM (22%)** — v1.6.1 + R-38 (round-13: ESP_SER/ESP_CLI telemetry typography unified — one standard font FONT_TINY + fixed 9 px rhythm, no per-line 6x10→5x8 auto-switch), arduino-cli 1.5.2-rc.1 + core 3.3.11 (2026-09-17) |
 | Command | `arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=min_spiffs"`; first flash via USB (COM port, 115200), every later update OTA (see README "Flash via OTA") |
 
 ### 6.1 R-8 · Flash headroom analysis (2026-09-14) — SUPERSEDED by R-37

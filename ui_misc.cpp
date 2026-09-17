@@ -177,15 +177,16 @@ static bool drawAvailMarkBody(int idx) {
   return true;
 }
 
-// R-23 (round-3): draw one body data line at (x, baseline) in the largest
-// font that fits — FONT_SMALL, or FONT_TINY when a long SSID/AP/IP would
-// exceed maxW (it is still clipped as a safety net). Keeps every web-mode
-// line inside the body without silently cutting long network names.
-static void drawBodyDataLine(int x, int ty, char *line, int maxW) {
-  const uint8_t *f = FONT_SMALL;
-  if (u8g2.getStrWidth(line) > maxW) f = FONT_TINY;
-  u8g2.setFont(f);
-  clipToWidth(line, maxW, f);
+// R-38 (round-13): ONE standard telemetry row for BOTH web frames — FONT_TINY
+// at a fixed 9 px rhythm. Replaces the R-23 per-line 6x10→5x8 auto-switch, so
+// the webserver-mode (ESP_SER) SSID/AP/IP rows render in the same single size +
+// rhythm as the ESP_CLI client frame. maxW is the fit guarantee inside the body;
+// clipToWidth() stays as a last-resort safety net, never the font-switcher.
+static void drawWebDataRow(int x, int ty, const char *label, const char *value, int maxW) {
+  char line[64];
+  snprintf(line, sizeof(line), "%s: %s", label, value);
+  u8g2.setFont(FONT_TINY);
+  clipToWidth(line, maxW, FONT_TINY);
   u8g2.drawStr(x, ty, line);
 }
 
@@ -209,42 +210,28 @@ static void drawWebModeDashboard(bool isClient) {
   // Clip guard: nothing may draw into the bottom status bar band.
   u8g2.setClipWindow(bodyX, bodyY, u8g2.getDisplayWidth() - 1, bodyBottomExcl - 1);
 
+  // R-38 (round-13): BOTH web frames render the telemetry rows through the one
+  // standard helper (FONT_TINY, 9 px rhythm) — server = 3 rows, client = role
+  // header + the same 3 rows. One size everywhere, all rows fit y=14..54.
+  const int dataX = bodyX + 6;
+  const int maxW = bodyW - 12;
+  const int rowGap = 9;
+
   char line[64];
   if (isClient) {
-    // R-17: client mode runs 4 compact lines in FONT_TINY: header + SSID/AP/IP.
     u8g2.setFont(FONT_TINY);
-    int ty = bodyY + 10;
     snprintf(line, sizeof(line), "WiFi client - browser is server");
-    clipToWidth(line, bodyW - 12, FONT_TINY);
-    u8g2.drawStr(bodyX + 6, ty, line);
-    ty += 9;
-    snprintf(line, sizeof(line), "SSID: %s", carWifiSsid[0] ? carWifiSsid : "(connecting...)");
-    clipToWidth(line, bodyW - 12, FONT_TINY);
-    u8g2.drawStr(bodyX + 6, ty, line);
-    ty += 9;
-    snprintf(line, sizeof(line), "AP: %s", carWifiAp[0] ? carWifiAp : "(none)");
-    clipToWidth(line, bodyW - 12, FONT_TINY);
-    u8g2.drawStr(bodyX + 6, ty, line);
-    ty += 9;
-    if (carWifiIp[0]) snprintf(line, sizeof(line), "IP: %s", carWifiIp);
-    else snprintf(line, sizeof(line), carWifiSsid[0] ? "State: joined router" : "State: starting...");
-    clipToWidth(line, bodyW - 12, FONT_TINY);
-    u8g2.drawStr(bodyX + 6, ty, line);
-  } else {
-    // R-19: server mode stays 3 readable lines within y=14..54.
-    // R-23 (round-3): each line auto-fonts (FONT_SMALL → FONT_TINY) so a long
-    // SSID/AP stays fully readable and IP keeps its own clipped line.
-    int ty = bodyY + 13;
-    snprintf(line, sizeof(line), "SSID: %s", carWifiSsid[0] ? carWifiSsid : "(connecting...)");
-    drawBodyDataLine(bodyX + 6, ty, line, bodyW - 12);
-    ty += 12;
-    snprintf(line, sizeof(line), "AP: %s", carWifiAp[0] ? carWifiAp : "(none)");
-    drawBodyDataLine(bodyX + 6, ty, line, bodyW - 12);
-    ty += 12;
-    if (carWifiIp[0]) snprintf(line, sizeof(line), "IP: %s", carWifiIp);
-    else snprintf(line, sizeof(line), carWifiSsid[0] ? "State: joined router" : "State: starting...");
-    drawBodyDataLine(bodyX + 6, ty, line, bodyW - 12);
+    clipToWidth(line, maxW, FONT_TINY);
+    u8g2.drawStr(dataX, bodyY + 10, line);
   }
+
+  int ty = bodyY + (isClient ? 19 : 12);
+  drawWebDataRow(dataX, ty, "SSID", carWifiSsid[0] ? carWifiSsid : "(connecting...)", maxW);
+  ty += rowGap;
+  drawWebDataRow(dataX, ty, "AP", carWifiAp[0] ? carWifiAp : "(none)", maxW);
+  ty += rowGap;
+  if (carWifiIp[0]) drawWebDataRow(dataX, ty, "IP", carWifiIp, maxW);
+  else drawWebDataRow(dataX, ty, "State", carWifiSsid[0] ? "joined router" : "starting...", maxW);
 
   // Restore the full clip window: the bottom status bar + later frames must
   // not inherit the body-only clip guard.

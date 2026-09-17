@@ -1,5 +1,15 @@
 # TODO — Genum_REMOTE_ESP32
 
+> 🔁 **ROUND-13 HANDOFF (2026-09-17, IMPLEMENTED — v1.6.1, COMPILE PASSED, OTA FLASH + VERIFY PENDING):**
+> R-38 DONE — **webserver-mode (ESP_SER) telemetry typography unified.** The SSID / AP / IP
+> lines on the remote's ESP_SER dashboard now render in **ONE standard font (`FONT_TINY` 5x8)**
+> at a **fixed 9 px row rhythm** — the per-line 6x10→5x8 auto-switch (`drawBodyDataLine`) is gone,
+> and the ESP_CLI (client) frame uses the same font + rhythm (its role header just pushes the
+> same 3 data rows down one row). All telemetry lines fit body y 14..54; none under the bottom
+> status bar. Display-only — no protocol/drive-path/failsafe change (R-1/R-8/R-9/R-10/R-13 hold).
+> Run sheet: `guide/DEVICE-ROUND-13-2026-09-17.md`. Flash = **OTA only** (round-10 §6 procedure,
+> USB retired). Remaining: owner OTA-upload v1.6.1 + verify R-38a..d + splash v1.6.1.
+
 > ✅ **ROUND-10 HANDOFF (2026-09-17, IMPLEMENTED + FLASHED OVER USB ONCE — v1.6.0):**
 > R-37 DONE — **the cable is retired.** Always-on OTA: softAP `ESP32_Remote_OTA` +
 > ArduinoOTA (hostname `esp32-remote`, port 3232, upload password `OTA_PASSWORD`) started in

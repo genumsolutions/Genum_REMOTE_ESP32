@@ -5,7 +5,18 @@
 > (The remote's own code docs stay in its `README.md` + `ui.md`; this folder tracks
 > *work*, not usage.)
 
-## Status snapshot (2026-09-17 — device-round-10 FLASHED OTA CAPABILITY v1.6.0, USB FLASHED COM8, OWNER VERIFY PENDING)
+## Status snapshot (2026-09-17 — device-round-13 R-38 IMPLEMENTED v1.6.1, COMPILE PASSED, OTA VERIFY PENDING)
+
+> 🔁 **ROUND-13 (2026-09-17) — R-38 IMPLEMENTED (v1.6.1), compile
+> **PASSED min_spiffs (size in run-sheet §4)** — v1.6.1 run
+> sheet `guide/DEVICE-ROUND-13-2026-09-17.md`: the **webserver-mode (ESP_SER)
+> dashboard telemetry** (SSID / AP / IP) now uses ONE standard font (`FONT_TINY` 5x8)
+> + a fixed 9 px row rhythm — no per-line 6x10→5x8 auto-switch, and the ESP_CLI
+> client frame shares the exact same font + rhythm (its role header pushes its
+> data rows down one row). Every telemetry line sits fully inside body y 14..54,
+> none under the bottom status bar. Display-only; no protocol/drive-path/failsafe
+> change (R-1/R-8/R-9/R-10/R-13 hold). Owner: upload v1.6.1 **via OTA** (round-10 §6,
+> USB retired) → verify R-38a..d (run-sheet §5) → splash v1.6.1.
 
 > ✅ **ROUND-10 (2026-09-17) — R-37 IMPLEMENTED + FLASHED (v1.6.0), compile
 > **PASSED min_spiffs — 1,752,323 B (89%) / 73,004 B RAM (22%)** — v1.6.0 run
@@ -119,13 +130,13 @@
 
 | Item | Value |
 |---|---|
-| Firmware version | **v1.6.0 (ROUND-10, flashed 2026-09-17 via USB COM8 — OTA-enabled, 89% / RAM 73,004 B):** + R-37 always-on OTA (softAP `ESP32_Remote_OTA` + ArduinoOTA `esp32-remote:3232`, password `OTA_PASSWORD`; OTA `onStart` → `safeStopAndClearQueue()` FAILSAFE R-13); partition default → `min_spiffs` (1.9 MB APP x2 OTA slots/128 KB SPIFFS), NVS 0x9000 unchanged → settings survive. **USB is retired from the next flash onward.** — on top of v1.5.4 R-36 / v1.5.3 R-35 / v1.5.2 R-34 / v1.5.1 R-33 / v1.5.0 R-28..R-32 |
+| Firmware version | **v1.6.1 (ROUND-13 — R-38 webserver-mode telemetry typography, compile PASSED min_spiffs 1,752,091 B/89% / RAM 73,004 B; OTA flash + verify pending):** ESP_SER SSID/AP/IP rows = ONE standard font (FONT_TINY 5x8) + fixed 9 px rhythm — no per-line 6x10→5x8 auto-switch, unified with the ESP_CLI frame; all rows fit body y 14..54. Display-only (no protocol/drive/failsafe change). Flash via OTA (round-10 §6, USB retired). — on top of v1.6.0 R-37 (round-10 OTA, flashed COM8) |
 | Role | Bluetooth SPP **master** remote; 2 joysticks + Select/Back + SH1106 OLED |
 | Modes offered | 9 (`MODE_CMDS[]`): 4WD4M (ex-BT, alias kept), ESP_SER, PATH, OBS_US, OBS_IR, MAN, AUTO, ESP_CLI, 2WD1M |
 | Primary pairing | 2WD1M car (signed `SPD` + `SERVO`); also drives BT/AUTO-capable cars incl. self-balance |
 | Safe behavior | safe-stop (`SPD0`+`SERVO90`) + queue clear on disconnect / stale telemetry; silent auto-reconnect ×4 then prompt; stale-telemetry UX: `TELEM STALE` warn at 5 s → `TELEM LOST - STOP` + safe-stop at 15 s (once per episode, R-5); warning is sticky — local UI actions cannot overwrite it until recovery/disconnect (v1.1.6) |
 | Persistence | Preferences ns `remote_cfg` (joystick calibration) + `remote` (PID, speed, mode, steer) |
-| Build | **1,752,323 B flash (89%) / 73,004 B RAM (22%)** — v1.6.0 + R-37 (round-10: always-on OTA + min_spiffs dual-OTA partition, NVS 0x9000 preserved), `arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=min_spiffs"` |
+| Build | **1,752,091 B flash (89%) / 73,004 B RAM (22%)** — v1.6.1 + R-38 (round-13: web-mode telemetry typography unified — one standard font + rhythm for ESP_SER/ESP_CLI), `arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=min_spiffs"` |
 | Log gates | ✅ **R-9 (2026-09-14):** `FW_LOG_LEVEL`/`FW_LOG_VERBOSE` in config.h — 30 Serial calls swept, level-2 strings compile OUT (−1,224 B); full R-8 headroom analysis in CATALOG.md §6.1 |
 
 ## File map
