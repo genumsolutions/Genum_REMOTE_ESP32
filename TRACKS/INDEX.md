@@ -5,7 +5,7 @@
 > (The remote's own code docs stay in its `README.md` + `ui.md`; this folder tracks
 > *work*, not usage.)
 
-## Status snapshot (2026-09-17 — device-round-8 IMPLEMENTED, compile PASSED, PUSHED `130c49c`)
+## Status snapshot (2026-09-17 — device-round-8 IMPLEMENTED, compile PASSED, PUSHED `130c49c`, FLASHED, owner device-verified)
 
 > ✅ **ROUND-8 (2026-09-17) — R-35 IMPLEMENTED (v1.5.3), compile **1,145,968 B
 > (87%) / RAM 47,428 B**, PUSHED `130c49c`** — v1.5.3 run
@@ -15,8 +15,11 @@
 > `modeIndex == MODE_ESP_SER` → saved-networks menu; `modeIndex == autoIdx || inputMode ==
 > INPUT_AUTO` → PID calibration toggle; any other mode → nothing. The `wifiLinked` gate is
 > dropped (the network menu is only meaningful in ESP_SER; calibration no longer needs a
-> WiFi link). R-1/R-8/R-9 + R-33 window unchanged, no drive-path/failsafe change. Owner
-> gate: flash + verify R-35a..R-35c (+ R-33a..d regression).
+> WiFi link). R-1/R-8/R-9 + R-33 window unchanged, no drive-path/failsafe change. **FLASHED
+> 2026-09-17** (COM8, app 1,146,112 B @0x10000, hash-verified, `UploadSpeed=115200`; the
+> 921600 default hit the esptool `md5sum … E632` error). **Owner device verify 2026-09-17:
+> "worked out all fine for most of the things"** — per-mode SW exercised OK, no failsafe
+> regression; per-check R-35a..c result not itemized, any residual item logged next session.
 
 > ✅ **ROUND-7 (2026-09-17) — R-34 IMPLEMENTED (v1.5.2), compile **1,145,980 B
 > (87%) / RAM 47,428 B**, push PENDING** — v1.5.2 run

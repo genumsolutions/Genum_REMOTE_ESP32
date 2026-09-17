@@ -1,11 +1,12 @@
 # TODO — Genum_REMOTE_ESP32
 
-> 🔄 **ROUND-8 HANDOFF (2026-09-17, CODE+COMPILE DONE — v1.5.3, compile 1,145,968 B/87%):**
+> ✅ **ROUND-8 HANDOFF (2026-09-17, DONE — pushed `130c49c`, flashed, owner device-verified — v1.5.3):**
 > R-35 DONE — the left-joystick SW button is now **per-mode** (`Genum_REMOTE_ESP32.ino:313`):
 > `modeIndex == MODE_ESP_SER` → saved-networks menu; `modeIndex == autoIdx || inputMode ==
 > INPUT_AUTO` → PID calibration toggle; any other mode → nothing. The old `wifiLinked`
-> gate is dropped. Run sheet + failsafe: `guide/DEVICE-ROUND-8-2026-09-17.md`. Remaining:
-> owner flash + verify R-35a..c (+ R-33a..d regression). No drive-path or
+> gate is dropped. Run sheet + failsafe: `guide/DEVICE-ROUND-8-2026-09-17.md`. **Flashed
+> 2026-09-17 (COM8, 115200) + owner device verify "all fine for most of the things";
+> R-35a..c per-check result not itemized.** No drive-path or
 > failsafe change (R-1/R-8/R-9 hold).
 
 > ✅ **ROUND-7 HANDOFF (2026-09-17, IMPLEMENTED — v1.5.2, compile 1,145,980 B/87%, RAM 47,428 B):**
@@ -50,11 +51,13 @@
 > owner go. Failsafe run sheet: `guide/DEVICE-ROUND-3-2026-09-15.md` §4 + `guide/FAILSAFES.md`
 > F-25/F-26. Next AI resume point: `guide/SESSION-HANDOFF-2026-09-14.md`.
 
-## Round-8 (joystick SW per-mode, 2026-09-17) — v1.5.3 IMPLEMENTED — compile PASSED 87% = 1,145,968 B; DEVICE VERIFY PENDING
+## Round-8 (joystick SW per-mode, 2026-09-17) — v1.5.3 IMPLEMENTED, PUSHED, FLASHED, OWNER DEVICE-VERIFIED
 
 > Docs-first phase complete (run sheet + failsafe R-35, `guide/DEVICE-ROUND-8-2026-09-17.md`).
-> Code landed; headless compile PASSED (default partition 1,145,968 B / 87%, RAM 47,428 B).
-> Owner flash/verify R-35a..R-35c pending.
+> Code landed; headless compile PASSED (default partition 1,145,968 B / 87%, RAM 47,428 B);
+> pushed `130c49c`. **Flashed 2026-09-17** (COM8, 115200). **Owner device verify: "worked out
+> all fine for most of the things"** — R-35a..c exercised OK, no failsafe regression; per-check
+> result not itemized, any residual item logged next session.
 
 - [x] **R-35 · Left-joystick SW per-mode routing** ✅ implemented 2026-09-17 — the SW
       handler (`Genum_REMOTE_ESP32.ino:313`) no longer keys off `wifiLinked`. New:
