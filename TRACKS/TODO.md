@@ -1,5 +1,16 @@
 # TODO — Genum_REMOTE_ESP32
 
+> ✅ **ROUND-7 HANDOFF (2026-09-17, IMPLEMENTED — v1.5.2, compile 1,145,980 B/87%, RAM 47,428 B):**
+> R-34 DONE — `processDriveForCurrentMode()` (`.ino:547`) is now gated on
+> `uiIsDashboard() && inputMode == INPUT_DRIVE && !uiIsReturnConfirmationActive() && !uiIsNetworkMenu()`.
+> Run sheet + failsafe: `guide/DEVICE-ROUND-7-2026-09-17.md`. Root cause of the slow
+> mode change OUT of 2WD1M was: `processDriveForCurrentMode()` flooding
+> SPD/SERVO every resend interval while the NAV mode menu / return-confirmation /
+> saved-router menu was open → the 2WD1M car's BT RX overflowed → the commit token
+> was dropped, R-33 retries stretched it to 0.6–2.5 s+. Now the
+> commit lands on a quiet link (parity with the app/car button).
+> Remaining: owner flash + verify R-34a/b (+ R-33a..d regression).
+
 > 🔁 **ROUND-6 HANDOFF (2026-09-17, IMPLEMENTED — v1.5.1):** R-33 done (bounded
 > mode-change window in `state.cpp` + `comms.cpp` NACK abort + `.ino` commit/service
 > calls); compile **1,145,960 B/87% (RAM 47,428 B)**. Run sheet + failsafe:

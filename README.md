@@ -34,10 +34,26 @@ coalescing command queue with safe-stop on disconnect or stale telemetry.
 | Board       | ESP32 Dev Module (`esp32:esp32:esp32`, Arduino core 3.3.11)|
 | Language    | Arduino C++ (sketch + `.h`/`.cpp` modules)                 |
 | Libraries   | U8g2 (SH1106 OLED); BluetoothSerial + Preferences (ESP32 core) |
-| Last build  | 1,145,960 B flash (87%), 47,428 B RAM (14%) — compiles clean |
+| Last build  | 1,145,980 B flash (87%), 47,428 B RAM (14%) — compiles clean |
 | Build tool  | `arduino-cli compile --fqbn esp32:esp32:esp32`             |
 
 ## Changelog
+
+### 2026-09-17 — device-round-7 (v1.5.2, R-34)
+
+> Run sheet: `guide/DEVICE-ROUND-7-2026-09-17.md`. No protocol change, no failsafe
+> change (R-1/R-8/R-9 hold).
+
+- **R-34 · gate the 2WD1M analog emitter behind the driving UI:** `processDriveForCurrentMode()`
+  (comms.cpp) was called **unconditionally** every loop — in NAV, AUTO, the return-confirmation
+  overlay, and the saved-router (network) menu, it kept streaming `SPD<SERVO>` to 2WD1M at
+  `DRIVE_RESEND_MS` intervals. Even with its own resend throttle, opening the network menu while
+  a 2WD1M car was paired meant a continuous one-way SPD/SERVO flood saturating the car's BT RX;
+  a mode token sent at the same moment got dropped and `serviceModeChange()`'s R-33 retries made
+  the change feel 0.6–2.5 s late. The call is now gated on
+  `uiIsDashboard() && inputMode == INPUT_DRIVE && !uiIsReturnConfirmationActive() && !uiIsNetworkMenu()`
+  — the emitter only runs while the user is actually driving, mirroring the existing line-526
+  direction gate. Direction re-send / SPEED-SERVO behavior on the dashboard is unchanged.
 
 ### 2026-09-17 — device-round-6 (v1.5.1, R-33)
 

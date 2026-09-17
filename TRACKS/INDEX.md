@@ -5,7 +5,20 @@
 > (The remote's own code docs stay in its `README.md` + `ui.md`; this folder tracks
 > *work*, not usage.)
 
-## Status snapshot (2026-09-17 — after device-round-6 code)
+## Status snapshot (2026-09-17 — device-round-7 IMPLEMENTED, compile PASSED, push PENDING)
+
+> ✅ **ROUND-7 (2026-09-17) — R-34 IMPLEMENTED (v1.5.2), compile **1,145,980 B
+> (87%) / RAM 47,428 B**, push PENDING** — v1.5.2 run
+> sheet `guide/DEVICE-ROUND-7-2026-09-17.md`: the slow mode change OUT of 2WD1M was a
+> **2WD1M-only SPD/SERVO SPP flood** — `processDriveForCurrentMode()` (`.ino:547`) ran
+> unconditionally every loop, streaming signed drive lines every resend even while the NAV
+> mode menu / return-confirmation / saved-router menu was open, so the car's BT RX
+> overflowed and the commit token was the lost line
+> (R-33 retries stretched one drop into 0.6–2.5 s+). Fix (R-34): the call is now gated on
+> `uiIsDashboard() && inputMode == INPUT_DRIVE && !uiIsReturnConfirmationActive() && !uiIsNetworkMenu()`
+> so the commit lands on a quiet link — instant mode change, parity
+> with the app/car button. R-1/R-8/R-9 + R-33 window unchanged. Owner gate: flash + verify
+> R-34a/R-34b (+ R-33a..d regression).
 
 > 🔁 **ROUND-6 (2026-09-17, IMPLEMENTED — v1.5.1, compile **1,145,960 B/87%
 > RAM 47,428 B**)** makes the mode flip robust (R-33): a bounded mode-change window
@@ -70,13 +83,13 @@
 
 | Item | Value |
 |---|---|
-| Firmware version | **v1.5.1 (ROUND-6, compile PASSED 2026-09-17, 87% / RAM 47,428 B):** + R-33 bounded mode-change window (grace-skip stale echo, bounded resend, timeout/NACK revert; user-commit-only persistence) — **1,145,960 B (R-28..R-32 round-5 on top of the v1.3.0 baseline below)** |
+| Firmware version | **v1.5.2 (ROUND-7, compile PASSED 2026-09-17, 87% / RAM 47,428 B):** + R-34 gate the 2WD1M analog emitter (`processDriveForCurrentMode()`) behind `uiIsDashboard() && inputMode==INPUT_DRIVE && !return-confirmation && !network-menu` — no SPD/SERVO flood through the mode-commit window (instant mode change OUT of 2WD1M) — on top of v1.5.1 R-33 **1,145,980 B (R-28..R-32 round-5 on top of the v1.3.0 baseline below)** |
 | Role | Bluetooth SPP **master** remote; 2 joysticks + Select/Back + SH1106 OLED |
 | Modes offered | 9 (`MODE_CMDS[]`): 4WD4M (ex-BT, alias kept), ESP_SER, PATH, OBS_US, OBS_IR, MAN, AUTO, ESP_CLI, 2WD1M |
 | Primary pairing | 2WD1M car (signed `SPD` + `SERVO`); also drives BT/AUTO-capable cars incl. self-balance |
 | Safe behavior | safe-stop (`SPD0`+`SERVO90`) + queue clear on disconnect / stale telemetry; silent auto-reconnect ×4 then prompt; stale-telemetry UX: `TELEM STALE` warn at 5 s → `TELEM LOST - STOP` + safe-stop at 15 s (once per episode, R-5); warning is sticky — local UI actions cannot overwrite it until recovery/disconnect (v1.1.6) |
 | Persistence | Preferences ns `remote_cfg` (joystick calibration) + `remote` (PID, speed, mode, steer) |
-| Build | **1,145,960 B flash (87%) / 47,428 B RAM (14%)** — v1.5.1 + R-33 (device-round-6: bounded mode-change window, stale-echo skip, timeout/NACK revert), `arduino-cli compile --fqbn esp32:esp32:esp32` |
+| Build | **1,145,980 B flash (87%) / 47,428 B RAM (14%)** — v1.5.2 + R-34 (device-round-7: gate 2WD1M analog emitter behind the driving UI so the mode-commit window stays quiet), `arduino-cli compile --fqbn esp32:esp32:esp32` |
 | Log gates | ✅ **R-9 (2026-09-14):** `FW_LOG_LEVEL`/`FW_LOG_VERBOSE` in config.h — 30 Serial calls swept, level-2 strings compile OUT (−1,224 B); full R-8 headroom analysis in CATALOG.md §6.1 |
 
 ## File map

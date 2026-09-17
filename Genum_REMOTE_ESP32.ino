@@ -544,7 +544,14 @@ void loop() {
           }
         }
 
-        processDriveForCurrentMode();
+        // R-34: the 2WD1M joystick→SPD/SERVO emitter only runs while the user is
+        // actually driving on the dashboard (DRIVE input, no return-confirmation
+        // overlay, no saved-router menu open). It must never fire during NAV,
+        // AUTO, the confirmation prompt, or the network menu — saturating the car
+        // BT RX there dropped the mode-change commit token (R-33 slow-mode-out).
+        if (uiIsDashboard() && inputMode == INPUT_DRIVE && !uiIsReturnConfirmationActive() && !uiIsNetworkMenu()) {
+          processDriveForCurrentMode();
+        }
 
         // R-33: bounded re-send / grace-timeout handling for the in-flight
         // mode change (cheap no-op when nothing is pending).

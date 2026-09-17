@@ -9,7 +9,7 @@
 
 // ---- R-14 project identity (single source; boot splash + docs) ----
 #define FW_NAME    "Esp32 Remote"
-#define FW_VERSION "1.5.1"
+#define FW_VERSION "1.5.2"
 #define FW_VENDOR  "GENUM SOLUTIONS PVT. LTD."
 
 // ---- R-9 serial log gates (fleet parity with Genum_WIRELESS_CAR T-15) ----
