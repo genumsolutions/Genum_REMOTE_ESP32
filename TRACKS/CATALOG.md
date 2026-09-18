@@ -1,6 +1,6 @@
 # CATALOG — Genum_REMOTE_ESP32
 
-> Factual inventory of the remote as built (v1.1.2). The full usage reference is
+> Factual inventory of the remote as built (**v1.6.1**). The full usage reference is
 > `../README.md`; this file is the quick-scan catalog for engineering work.
 
 ## 1. Hardware
@@ -27,8 +27,8 @@ in 2WD1M, Steer limit (0..180 step 5). **Speed/steer never change live while dri
 
 Outgoing (newline-terminated): `F` `B` `L` `R` `S`, `SPD<n>` (signed ±255 in 2WD1M,
 100..255 otherwise), `SERVO<n>` (0..180), `CFG;Kp:..;Ki:..;Kd:..;OUT:..;OFF:..`,
-`REQ_STATE`, mode tokens from `MODE_CMDS[]` = `BT ESP_SER PATH OBS_US OBS_IR MAN AUTO
-ESP_CLI 2WD1M`.
+`REQ_STATE`, mode tokens from `MODE_CMDS[]` = `4WD4M ESP_SER PATH OBS_US OBS_IR MAN AUTO
+ESP_CLI 2WD1M` (`BT` = permanent legacy alias for `4WD4M`, X-8/R-15).
 
 Incoming: `STATE;MODE=..;SPD=..;TRIM=..;STATUS=..` (authoritative, via
 `applyRemoteState()`), `TEL;Kp:..;Ki:..;Kd:..;OUT:..;OFF:..;ANGLE:..` (AUTO live PID),

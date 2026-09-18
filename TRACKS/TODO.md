@@ -1,5 +1,11 @@
 # TODO — Genum_REMOTE_ESP32
 
+> 🆕 **2026-09-17 — FINALIZATION PHASE.** Release plan: `../../guide/RELEASE-FINALIZATION-PLAN.md`,
+> checklist `../../guide/FINALIZATION-TODO.md`, failsafe `../../guide/FINALIZATION-FAILSAFE.md`.
+> **RC v1.6.1 (`a3884f4`)** — the open item is the **device gate** (OTA R-38 verify), plus the
+> Phase-2/3 residue + parity sweep and the Phase-4 doc consolidation. Deferred features (R-11,
+> autonomous routines) are declared out of scope for this release.
+
 > 🔁 **ROUND-13 HANDOFF (2026-09-17, IMPLEMENTED — v1.6.1, COMPILE PASSED, OTA FLASH + VERIFY PENDING):**
 > R-38 DONE — **webserver-mode (ESP_SER) telemetry typography unified.** The SSID / AP / IP
 > lines on the remote's ESP_SER dashboard now render in **ONE standard font (`FONT_TINY` 5x8)**
@@ -283,14 +289,16 @@
 
 ## P3 — hygiene
 
-- [x] **R-8 · Flash headroom** ✅ analyzed 2026-09-14 — full report in `CATALOG.md`
-      §6.1: 1,136,688 B / 1,310,720 B = **86.7% (~174 kB / 13% headroom)**, bound by the
-      default 1.3 MB no-OTA partition (U8g2 + BluetoothSerial = fixed majority; no OTA
-      slot to repurpose). R-9 already realized −1,224 B. Drop candidates id'd (NOT
-      applied): `discovered[MAX_DISC_DEV]` 800 B static RAM (14 devices ≈ −240 B RAM;
-      `DISC_INQUIRY_LEN` untouched per R-7), PROGMEM for the small state.cpp string
-      tables (~240 B) not worth it alone. Escalation lever: `huge_app` partition (like
-      the car) when a planned feature would pass ~90%.
+- [x] **R-8 · Flash headroom** ✅ analyzed 2026-09-14, **SUPERSEDED by R-37 (2026-09-17)**
+      — the original figure (`1,136,688 B / 1,310,720 B = 86.7%`, bound by the then-default
+      1.3 MB table) and the phrase "no OTA slot to repurpose" were **inaccurate**: the table
+      already had OTA slots; slot *size* was the limit. Round-10/R-37 moved the remote to
+      **`min_spiffs`** (1.9 MB APP × 2 OTA slots + 128 KB SPIFFS; NVS @0x9000 unchanged) →
+      true dual-OTA at **1,752,091 B / 89%** (v1.6.1). `huge_app` (3 MB, no-OTA) stays the
+      *next* lever only past ~95%. Full rewritten analysis: `CATALOG.md` §6.1. R-9's `#if`
+      gate realized −1,224 B. Drop candidates (NOT applied): `discovered[MAX_DISC_DEV]`
+      800 B static RAM (`MAX_DISC_DEV 14` ≈ −240 B RAM; `DISC_INQUIRY_LEN` untouched per R-7);
+      PROGMEM for the `MODE_*`/status tables (~240 B) not worth the diff alone.
 - [x] **R-9 · Debug serial gates** ✅ implemented 2026-09-14 (v1.2.0) — `config.h` gains
       `FW_LOG_LEVEL` (default 1) + `FW_LOG(...)` + `FW_LOG_VERBOSE(...)` (level-2
       `#if`-compiled-out). 30 Serial calls swept: calibration logs (hardware.cpp ×14),
