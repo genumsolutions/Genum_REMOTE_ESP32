@@ -390,3 +390,16 @@
 - Compile: 1,752,115 B (89% min_spiffs, official partition) / RAM 73,004 B — 0 err.
 - Verify (owner): AUTO mode — I value visible immediately, before any PID editor.
   Flash via OTA or USB per CATALOG.
+
+## R-19 — FIN-45 2WD1M SW overlays (2026-09-19, v1.6.3, pushed `8229c7a`)
+- **SW short press (2WD1M, dashboard, connected)** → trip overlay: Trip (avg |speed|),
+  Max steer; SEL resets (TRIPRESET), BACK closes.
+- **SW hold ≥600 ms** → trim editor: joystick nudges ±1 (clamped ±45), SEL sends
+  `TRIM<n>` (car persists + echoes), BACK cancels. Input suppressed in
+  NAV/DRIVE/calibration paths while an overlay is open.
+- **Top-right slot** = SPEED in ALL modes now (2WD1M's steer-limit moved out of the
+  top bar — it stays available through the car-truth extras/steer limiting).
+- `trimValue` mirror with dedicated `lastTrim` key (calibOff hack removed); TRIM
+  from STATE only marks changes when the value differs (no per-cycle repaint/NVS).
+- Compile: 1,753,399 B (89% min_spiffs) / RAM 73,028 B — 0 err.
+- Verify (owner): OTA or USB; SW press/hold in 2WD1M; top-right shows speed.
