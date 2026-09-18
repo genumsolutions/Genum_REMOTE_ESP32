@@ -251,8 +251,10 @@ void drawAutoDashboard(int angleDeg, float kp, float ki, float kd, float outVal,
       u8g2.drawStr(offX_final, row3Y, offBuf);
     }
   } else {
-    // Compact mode: show OUT and OFF only to reduce clutter
+    // R-18: draw all three live PID values — I was previously omitted in the
+    // normal view and only appeared when the PID editor opened.
     u8g2.drawStr(outX_final, row3Y, outBuf);
+    u8g2.drawStr(iX_final, row3Y, iBuf);
     u8g2.drawStr(offX_final, row3Y, offBuf);
   }
 }
