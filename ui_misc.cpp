@@ -53,6 +53,47 @@ int quantizeSpeedToStep(int v, int step) {
   return res;
 }
 
+// --- R-19 (FIN-45): 2WD1M SW overlays --------------------------------------
+// draw2wd1mOverlays: trip/max-steer readout (SW short press) and the trim
+// editor (SW hold). Returns true when an overlay drew — callers then skip the
+// normal body render but keep the top line + bottom status. Runs INSIDE an
+// active clearBuffer..sendBuffer cycle (after drawTopLine).
+bool draw2wd1mOverlays() {
+  const int bodyY = TOP_BAR_HEIGHT;
+  const int bodyH = u8g2.getDisplayHeight() - TOP_BAR_HEIGHT - BOTTOM_STATUS_HEIGHT;
+
+  if (trimEditorActive) {
+    u8g2.setFont(FONT_SMALL);
+    char l1[24];
+    snprintf(l1, sizeof(l1), "Trim: %+d", trimValue);
+    u8g2.drawStr(4, bodyY + 12, l1);
+    u8g2.setFont(FONT_TINY);
+    u8g2.drawStr(4, bodyY + 24, "joystick = trim  SEL=send");
+    u8g2.drawStr(4, bodyY + 34, "BACK = cancel");
+    char l4[24];
+    snprintf(l4, sizeof(l4), "Trim: %+d", trimValue);
+    u8g2.drawStr(4, bodyY + 46, l4);
+    u8g2.sendBuffer();
+    return true;
+  }
+
+  if (tripOverlayActive) {
+    u8g2.setFont(FONT_SMALL);
+    char l1[28];
+    snprintf(l1, sizeof(l1), "Trip: %u", (unsigned)tripAvgValue);
+    u8g2.drawStr(4, bodyY + 12, l1);
+    char l2[28];
+    snprintf(l2, sizeof(l2), "Max steer: %d", maxSteerValue);
+    u8g2.drawStr(4, bodyY + 24, l2);
+    u8g2.setFont(FONT_TINY);
+    u8g2.drawStr(4, bodyY + 36, "BACK: close  SEL: reset");
+    u8g2.sendBuffer();
+    return true;
+  }
+
+  return false;
+}
+
 // --- 2WD1M dashboard -------------------------------------------------------
 void draw2WD1MDashboard() {
   const int displayW = u8g2.getDisplayWidth();
@@ -303,6 +344,11 @@ void drawDashboard() {
 
   const char *modeName = (modeIndex >= 0 && modeIndex < MODE_COUNT) ? MODE_NAMES[modeIndex] : "Unknown";
   drawTopLine(modeName, speedValue);
+
+  // R-19 (FIN-45): 2WD1M SW overlays replace the body (top line stays).
+  if ((trimEditorActive || tripOverlayActive) && modeIndex == MODE_2WD1M) {
+    if (draw2wd1mOverlays()) return;
+  }
 
   const int bodyX = 0;
   const int bodyY = TOP_BAR_HEIGHT;

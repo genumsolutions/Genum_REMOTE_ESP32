@@ -133,6 +133,10 @@ void drawModePreview(int previewIdx);
 // car is linked; the menu only ever sends ROUTERS;USE system tokens — see
 // Genum_REMOTE_ESP32.ino + FAILSAFE R-10).
 void drawNetworkMenu();
+
+// R-19 (FIN-45): 2WD1M SW overlays — trip readout + trim editor modal.
+// Returns true when an overlay rendered (caller skips the normal body).
+bool draw2wd1mOverlays();
 bool uiIsNetworkMenu();
 void uiEnterNetworkMenu();
 void uiExitNetworkMenu();

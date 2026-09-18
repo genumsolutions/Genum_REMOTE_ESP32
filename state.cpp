@@ -35,6 +35,12 @@ int speedValue = 170;
 // Steering limit (2WD1M mode)
 int steerValue = STEER_DEFAULT;
 int previewSteer = STEER_DEFAULT;
+// R-19 (FIN-45): 2WD1M steering trim + SW overlays + trip mirrors
+int trimValue = 0;
+int tripAvgValue = 0;
+int maxSteerValue = 0;
+bool trimEditorActive = false;
+bool tripOverlayActive = false;
 bool steerPreviewActive = false;
 
 // Timing
@@ -346,6 +352,7 @@ static const char *KEY_CAL_OFF = "calOff";
 static const char *KEY_LAST_SPEED = "lastSpeed";
 static const char *KEY_LAST_MODE = "lastMode";
 static const char *KEY_LAST_STEER = "lastSteer";
+static const char *KEY_LAST_TRIM = "lastTrim";  // R-19 (FIN-45)
 #endif
 
 // --------------------------- R-6: per-car persistent memory ---------------------------
@@ -406,6 +413,12 @@ void loadPersistentState() {
     steerValue = storedSteer;
     previewSteer = steerValue;
 
+    // R-19 (FIN-45): local trim mirror for boot continuity (car is authoritative)
+    int storedTrim = prefs.getInt(KEY_LAST_TRIM, trimValue);
+    if (storedTrim < -45) storedTrim = -45;
+    if (storedTrim > 45) storedTrim = 45;
+    trimValue = storedTrim;
+
     prefs.end();
   }
   // R-31: load the saved-network name cache (opens its own Preferences).
@@ -439,6 +452,10 @@ void savePersistentState() {
 
     // Save mirrored steering setting (2WD1M) for UX continuity
     prefs.putInt(KEY_LAST_STEER, steerValue);
+
+    // R-19 (FIN-45): local trim mirror for boot continuity (the car's NVS
+    // remains authoritative; this only pre-loads the display before connect).
+    prefs.putInt(KEY_LAST_TRIM, trimValue);
 
     // R-6: per-car mirror (lastSpeed/lastSteer/lastMode keyed by short MAC
     // suffix). Written on change, with a 1 s debounce, to limit NVS wear.
@@ -722,12 +739,18 @@ void applyRemoteState(const char *modeToken, int spd, const int *trimPtr, const 
     }
   }
 
-  // Trim: if provided, persist (trim key not present in original remote prefs; store in calibration fields)
+  // Trim: authoritative car value (car persists its own NVS copy). Only mark a
+  // change when the value actually differs — the car now sends ;TRIM= on EVERY
+  // STATE line, and an unconditional flag here repainted the screen (and hit
+  // NVS) every 1.5 s. R-19 fix.
   if (trimPtr) {
     int t = *trimPtr;
-    // store trim into calibOff as an integer representation (or use dedicated key if desired)
-    calibOff = (float)t;
-    changed = true;
+    if (t < -45) t = -45;
+    if (t > 45) t = 45;
+    if (t != trimValue) {
+      trimValue = t;
+      changed = true;
+    }
   }
 
   // Status: only set if allowed drive status

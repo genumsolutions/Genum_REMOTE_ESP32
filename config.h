@@ -9,7 +9,7 @@
 
 // ---- R-14 project identity (single source; boot splash + docs) ----
 #define FW_NAME    "Esp32 Remote"
-#define FW_VERSION "1.6.2"  // R-18: AUTO dashboard shows live I value
+#define FW_VERSION "1.6.3"  // R-19: 2WD1M SW trip overlay + trim editor; top-right slot = SPEED in all modes
 #define FW_VENDOR  "GENUM SOLUTIONS PVT. LTD."
 
 // ---- R-37 OTA (over-the-air) update identity (round-10, v1.6.0) ----
@@ -88,6 +88,12 @@
 
 #define DEBOUNCE_MS            200
 #define SELECT_LONG_MS         1500
+
+// R-19 (FIN-45): 2WD1M SW overlays — trim editor opens on SW hold, trip
+// readout on SW short press. Steering trim edit range (matches the car).
+#define TRIM_EDITOR_HOLD_MS    600
+#define TRIM_MIN               (-45)
+#define TRIM_MAX               (45)
 
 #define TELEMETRY_FRESH_MS     5000
 #define BT_READ_TIMEOUT_MS     200

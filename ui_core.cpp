@@ -71,12 +71,10 @@ void normalizeNameForDisplay(char *out, int outLen, const char *in, const uint8_
 }
 
 // Updated drawTopLine:
-// - Right field shows the MAXIMUM allowed steering limit (2WD1M) or the local
-//   speed value (all other modes).
-// - 2WD1M: always shows steerValue (the max steering angle the remote will pass
-//   to the car); the live servo angle is clamped to +/-steerValue while driving
-//   but is never shown in the top bar.
-// - Others: shows speedValue directly so adjustments appear immediately (100..255, 5-unit steps).
+// - Right field shows the local speed value in EVERY mode (R-19 owner: the
+//   top-right slot stays SPEED in 2WD1M too — steering trim/limit get their own
+//   SW overlay instead of the top bar).
+// - Shows speedValue directly so adjustments appear immediately (100..255, 5-unit steps).
 void drawTopLine(const char *modeName, int /*speed*/) {
   const int margin = 4;
   const int padding = 4;
@@ -87,9 +85,9 @@ void drawTopLine(const char *modeName, int /*speed*/) {
   if (previewModeIndex != -1 && previewModeIndex >= 0 && previewModeIndex < MODE_COUNT) {
     shownModeIdx = previewModeIndex;
   }
-  bool modeIs2wd1m = (shownModeIdx == MODE_2WD1M);
+  const bool modeIs2wd1m = false; // R-19: right slot is SPEED in all modes (was: steer limit in 2WD1M)
 
-  // Right-side value: max steering limit in 2WD1M, speed otherwise.
+  // Right-side value: speed (all modes).
   char rightStr[8];
   if (modeIs2wd1m) {
     snprintf(rightStr, sizeof(rightStr), "%d", steerValue);

@@ -589,6 +589,8 @@ void parseTelemetryLine(const char *line) {
     char modeTok[32] = "";
     int spd = -1;
     int trim = INT32_MIN;
+    int trip = INT32_MIN;    // R-19 (FIN-45): car's TRIP= (avg |speed|)
+    int msteer = INT32_MIN;  // R-19: car's MSTEER= (max |steer deviation|)
     char statusTok[128] = "";
     // R-10: CAP=STUB flag has no '=value' — it is a bare token; collect it.
     bool capStub = false;
@@ -619,6 +621,10 @@ void parseTelemetryLine(const char *line) {
         spd = atoi(v);
       } else if (strcmp(k, "TRIM") == 0) {
         trim = atoi(v);
+      } else if (strcmp(k, "TRIP") == 0) {
+        trip = atoi(v);
+      } else if (strcmp(k, "MSTEER") == 0) {
+        msteer = atoi(v);
       } else if (strcmp(k, "STATUS") == 0) {
         strncpy(statusTok, v, sizeof(statusTok) - 1);
         statusTok[sizeof(statusTok) - 1] = '\0';
@@ -653,6 +659,15 @@ void parseTelemetryLine(const char *line) {
     }
 
     applyRemoteState(modeTok[0] ? modeTok : nullptr, spd, (trim != INT32_MIN) ? &trim : nullptr, statusTok[0] ? statusTok : nullptr);
+    // R-19 (FIN-45): trip/max-steer mirrors (2WD1M-family STATE extras)
+    if (trip != INT32_MIN && tripAvgValue != trip) {
+      tripAvgValue = trip;
+      displayNeedsUpdate = true;
+    }
+    if (msteer != INT32_MIN && maxSteerValue != msteer) {
+      maxSteerValue = msteer;
+      displayNeedsUpdate = true;
+    }
     return;
   }
 

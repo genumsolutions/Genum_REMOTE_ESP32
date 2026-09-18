@@ -231,11 +231,21 @@ void loop() {
 #endif
 
   static bool joySwPrev = false;
+  static unsigned long joySwDownStart = 0;
+  static bool joySwHoldFired = false;
   bool joySwNow = readButton(JOY_SW_PIN);
   bool joySwPressedEdge = false;
+  bool joySwHeldEdge = false;  // R-19 (FIN-45): held >= TRIM_EDITOR_HOLD_MS
   if (joySwNow && !joySwPrev && (millis() - lastJoySwTime > DEBOUNCE_MS)) {
     lastJoySwTime = millis();
     joySwPressedEdge = true;
+    joySwDownStart = millis();
+    joySwHoldFired = false;
+  }
+  if (joySwNow && joySwPrev && !joySwHoldFired && joySwDownStart != 0 &&
+      (millis() - joySwDownStart >= TRIM_EDITOR_HOLD_MS)) {
+    joySwHoldFired = true;
+    joySwHeldEdge = true;
   }
   joySwPrev = joySwNow;
 
@@ -313,7 +323,9 @@ void loop() {
       displayNeedsUpdate = true;
     }
 
-    if (!uiIsNetworkMenu() && backPressed) {
+    // R-19 (FIN-45): while a 2WD1M overlay is open, BACK closes the overlay
+    // (handled below) instead of leaving the dashboard.
+    if (!uiIsNetworkMenu() && backPressed && !trimEditorActive && !tripOverlayActive) {
       uiHandleBackPressed();
       displayNeedsUpdate = true;
     }
@@ -349,11 +361,57 @@ void loop() {
       }
     }
 
-    if (joySwPressedEdge && uiIsDashboard()) {
+    // R-19 (FIN-45): 2WD1M SW overlays — trip readout (short press) + trim
+    // editor (hold). Consume input before the per-mode SW dispatch.
+    if (uiIsDashboard() && modeIndex == MODE_2WD1M) {
+      if (trimEditorActive) {
+        if (backPressed) {
+          trimEditorActive = false;
+          displayNeedsUpdate = true;
+        } else if (selectEdgePressed) {
+          char cmd[12];
+          snprintf(cmd, sizeof(cmd), "TRIM%d", trimValue);
+          enqueueBTCommand(cmd, true, false);  // car persists + echoes via STATE
+          trimEditorActive = false;
+          char buf[24]; snprintf(buf, sizeof(buf), "Trim:%+d sent", trimValue);
+          setStatus(buf);
+          displayNeedsUpdate = true;
+        } else {
+          static unsigned long lastTrimNav = 0;
+          if ((navUp || navDown || navLeft || navRight) && (millis() - lastTrimNav > 150)) {
+            trimValue += (navUp || navRight) ? 1 : -1;
+            if (trimValue < TRIM_MIN) trimValue = TRIM_MIN;
+            if (trimValue > TRIM_MAX) trimValue = TRIM_MAX;
+            lastTrimNav = millis();
+            displayNeedsUpdate = true;
+          }
+        }
+      } else if (tripOverlayActive) {
+        if (backPressed) {
+          tripOverlayActive = false;
+          displayNeedsUpdate = true;
+        } else if (selectEdgePressed) {
+          enqueueBTCommand("TRIPRESET", true, false);
+          tripAvgValue = 0;
+          maxSteerValue = 0;
+          setStatus("Trip reset");
+          displayNeedsUpdate = true;
+        }
+      } else if (joySwHeldEdge && isConnected()) {
+        trimEditorActive = true;
+        displayNeedsUpdate = true;
+      } else if (joySwPressedEdge && isConnected()) {
+        tripOverlayActive = true;
+        displayNeedsUpdate = true;
+      }
+    }
+
+    if (joySwPressedEdge && uiIsDashboard() && modeIndex != MODE_2WD1M) {
       // R-35 (round-8, owner): joystick SW is per-mode.
       //   MODE_ESP_SER (webserver)  -> saved-networks menu
       //   AUTO                       -> PID calibration toggle
       //   any other mode             -> nothing
+      // R-19: 2WD1M short/hold are handled by the overlay block above.
       // The old wifiLinked gate is dropped: the network menu only makes sense in
       // ESP_SER, and calibration must not require a WiFi link.
       if (modeIndex == MODE_ESP_SER) {
@@ -452,7 +510,8 @@ void loop() {
       // R-32: the whole dashboard-input path (NAV/DRIVE/calibration-save) is
       // suppressed while the saved-networks menu is open.
       if (isConnected() && !uiIsNetworkMenu()) {
-        if (uiIsDashboard() && selectEdgePressed && !uiIsReturnConfirmationActive()) {
+        if (uiIsDashboard() && selectEdgePressed && !uiIsReturnConfirmationActive() &&
+            !trimEditorActive && !tripOverlayActive) {
           if (inputMode == INPUT_DRIVE) {
             // Enter NAV mode to adjust the top-bar fields (mode / speed / steer
             // limit). Nothing is changed or sent while driving.
@@ -513,7 +572,8 @@ void loop() {
           }
         }
 
-        if (uiIsDashboard() && inputMode == INPUT_NAV && !uiIsReturnConfirmationActive()) {
+        if (uiIsDashboard() && inputMode == INPUT_NAV && !uiIsReturnConfirmationActive() &&
+            !trimEditorActive && !tripOverlayActive) {
           static unsigned long lastNavTime = 0;
           const unsigned long NAV_DEBOUNCE = 120;
           if (millis() - lastNavTime > NAV_DEBOUNCE) {
@@ -567,7 +627,8 @@ void loop() {
           }
         }
 
-        if (uiIsDashboard() && inputMode == INPUT_DRIVE && !uiIsReturnConfirmationActive()) {
+        if (uiIsDashboard() && inputMode == INPUT_DRIVE && !uiIsReturnConfirmationActive() &&
+            !trimEditorActive && !tripOverlayActive) {
           // Speed and steering limit are NEVER changed live while driving.
           // They are only adjustable in NAV mode while the respective top-bar
           // field is highlighted (Select enters NAV, Select again confirms and
@@ -593,7 +654,8 @@ void loop() {
         // overlay, no saved-router menu open). It must never fire during NAV,
         // AUTO, the confirmation prompt, or the network menu — saturating the car
         // BT RX there dropped the mode-change commit token (R-33 slow-mode-out).
-        if (uiIsDashboard() && inputMode == INPUT_DRIVE && !uiIsReturnConfirmationActive() && !uiIsNetworkMenu()) {
+        if (uiIsDashboard() && inputMode == INPUT_DRIVE && !uiIsReturnConfirmationActive() && !uiIsNetworkMenu() &&
+            !trimEditorActive && !tripOverlayActive) {
           processDriveForCurrentMode();
         }
 
