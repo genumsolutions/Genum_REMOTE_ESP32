@@ -382,3 +382,11 @@
 ## Done
 
 *(nothing yet — first entries land with the R-10 client half or R-3 matrix completion)*
+
+## R-18 — AUTO live I value (2026-09-18, v1.6.2, pushed `aabdeb3`)
+- **Fixed:** normal (non-calibrating) AUTO dashboard now draws OUT + **I** + OFF —
+  I was deliberately omitted outside the PID editor; x-positions already existed
+  (fit proven by the calibrating branch). No other views touched.
+- Compile: 1,752,115 B (89% min_spiffs, official partition) / RAM 73,004 B — 0 err.
+- Verify (owner): AUTO mode — I value visible immediately, before any PID editor.
+  Flash via OTA or USB per CATALOG.
