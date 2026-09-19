@@ -391,6 +391,30 @@
 - Verify (owner): AUTO mode — I value visible immediately, before any PID editor.
   Flash via OTA or USB per CATALOG.
 
+## R-20 — fixed-speed 2WD1M + two-field editor (2026-09-19, v1.6.4, UNPUSHED)
+- **Fixed-speed drive (owner: "the speed of the car will be fixed for now, not
+  gradually increasing")**: `processDriveForCurrentMode()` no longer maps stick
+  deflection to proportional SPD. Left-stick Y picks FORWARD/BACKWARD at the full
+  `speedValue` setting; release sends `SPD0`. No ramping.
+- **Right-stick Y = speed step (owner: "the right joysticks up and down should
+  change the current speed")**: while driving 2WD1M, right-stick up/down STEPS the
+  setting (±SPEED_STEP, 150 ms repeat, persisted). Single-joystick builds excluded
+  (`#ifdef JOY2_X_PIN` — there the stick Y IS the throttle).
+- **Top-right = SPEED, editable in ALL modes**: NAV selection no longer skips the
+  right slot in 2WD1M (the R-19 `TOP_STEER` NAV branches are gone; enum value kept
+  as a legacy placeholder). Up/down edits speed, Select commits + persists.
+- **SW editor is now two-field and actually editable**: Trim + **Max steer** (R-20
+  addition), field toggle via SW short press, joystick nudges ±1, Select sends
+  `TRIM<n>` + `STEER<n>` (car persists + echoes). `steerEditorField` state added;
+  editor ignores car-truth `STEER=` mirrors until committed (no clobber).
+- **Car-truth mirror**: STATE `;STEER=` (10..90) updates `steerValue` + persists
+  (skipped while the editor is open) — remote/app/car stay in sync as soon as the
+  link syncs.
+- Compile: PENDING (arduino-cli not installed this machine — owner compiles).
+- Verify (owner): 2WD1M — hold a direction: speed constant (no ramp); right-stick
+  up/down changes it; NAV top-right speed edits in every mode; SW hold → toggle
+  Trim/Max steer, commit both; bar/status calm (car side).
+
 ## R-19 — FIN-45 2WD1M SW overlays (2026-09-19, v1.6.3, pushed `8229c7a`)
 - **SW short press (2WD1M, dashboard, connected)** → trip overlay: Trip (avg |speed|),
   Max steer; SEL resets (TRIPRESET), BACK closes.
