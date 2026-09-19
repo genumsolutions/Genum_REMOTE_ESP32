@@ -423,6 +423,11 @@ int clampInt(int v, int lo, int hi) {
 }
 
 void uiSaveCalibrationAndSend() {
+  if (calibOut < 0.0f) calibOut = 0.0f;
+  if (calibOut > 100.0f) calibOut = 100.0f;
+  if (calibOff < -90.0f) calibOff = -90.0f;
+  if (calibOff > 90.0f) calibOff = 90.0f;
+
   pidKp = calibKp;
   pidKi = calibKi;
   pidKd = calibKd;
@@ -432,8 +437,8 @@ void uiSaveCalibrationAndSend() {
   savePersistentState();
 
   char line[128];
-  snprintf(line, sizeof(line), "CFG;Kp:%.2f;Ki:%.3f;Kd:%.3f;OUT:%d;OFF:%d\n",
-           pidKp, pidKi, pidKd, (int)roundf(lastOut), (int)roundf(lastOff));
+  snprintf(line, sizeof(line), "CFG;Kp:%.2f;Ki:%.3f;Kd:%.3f;OUT:%d;OFF:%+.2f\n",
+           pidKp, pidKi, pidKd, (int)roundf(lastOut), lastOff);
 #if defined(ARDUINO_ARCH_ESP32)
   if (btAvailable && SerialBT.connected()) {
     sendBTLineImmediate(line);

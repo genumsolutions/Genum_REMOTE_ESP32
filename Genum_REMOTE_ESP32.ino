@@ -518,10 +518,10 @@ void loop() {
           if (calibKp < 0.0f) calibKp = 0.0f;
           if (calibKi < 0.0f) calibKi = 0.0f;
           if (calibKd < 0.0f) calibKd = 0.0f;
-          if (calibOut < -10000.0f) calibOut = -10000.0f;
-          if (calibOut > 10000.0f) calibOut = 10000.0f;
-          if (calibOff < -10000.0f) calibOff = -10000.0f;
-          if (calibOff > 10000.0f) calibOff = 10000.0f;
+          if (calibOut < 0.0f) calibOut = 0.0f;
+          if (calibOut > 100.0f) calibOut = 100.0f;
+          if (calibOff < -90.0f) calibOff = -90.0f;
+          if (calibOff > 90.0f) calibOff = 90.0f;
 
           displayNeedsUpdate = true;
           lastAdjustTime = millis();

@@ -397,6 +397,14 @@ void loadPersistentState() {
     calibKd = prefs.getFloat(KEY_CAL_KD, pidKd);
     calibOut = prefs.getFloat(KEY_CAL_OUT, lastOut);
     calibOff = prefs.getFloat(KEY_CAL_OFF, lastOff);
+    if (lastOut < 0.0f) lastOut = 0.0f;
+    if (lastOut > 100.0f) lastOut = 100.0f;
+    if (lastOff < -90.0f) lastOff = -90.0f;
+    if (lastOff > 90.0f) lastOff = 90.0f;
+    if (calibOut < 0.0f) calibOut = 0.0f;
+    if (calibOut > 100.0f) calibOut = 100.0f;
+    if (calibOff < -90.0f) calibOff = -90.0f;
+    if (calibOff > 90.0f) calibOff = 90.0f;
 
     // Load mirrored speed and mode if present
     speedValue = prefs.getInt(KEY_LAST_SPEED, speedValue);

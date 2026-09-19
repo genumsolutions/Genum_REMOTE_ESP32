@@ -79,7 +79,7 @@ void drawAutoDashboard(int angleDeg, float kp, float ki, float kd, float outVal,
   snprintf(outBuf, sizeof(outBuf), "OUT:%d", outInt);
 
   char offBuf[32];
-  snprintf(offBuf, sizeof(offBuf), "OFF:%.2f\xB0", offVal);
+  snprintf(offBuf, sizeof(offBuf), "OFF:%.1f", offVal);
 
   // Layout: three bands (angle, P/D row, OUT/I/OFF row)
   const int reservedBottom = BOTTOM_STATUS_HEIGHT + 4;
