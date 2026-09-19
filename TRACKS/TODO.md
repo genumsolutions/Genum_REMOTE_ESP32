@@ -1,5 +1,10 @@
 # TODO — Genum_REMOTE_ESP32
 
+> 🔁 **RESUME POINT (2026-09-19): `TRACKS/NEXT-SESSION.md`** — R-20 (v1.6.4) +
+> R-20b (v1.6.5) shipped & pushed: fixed-speed 2WD1M, right-stick speed steps,
+> SPEED NAV-editable in all modes, two-field SW editor reachable via press→hold
+> handoff. Open: owner compile (figures PENDING) + OTA + verify.
+
 > 🆕 **2026-09-17 — FINALIZATION PHASE.** Release plan: `../../guide/RELEASE-FINALIZATION-PLAN.md`,
 > checklist `../../guide/FINALIZATION-TODO.md`, failsafe `../../guide/FINALIZATION-FAILSAFE.md`.
 > **RC v1.6.1 (`a3884f4`)** — the open item is the **device gate** (OTA R-38 verify), plus the
