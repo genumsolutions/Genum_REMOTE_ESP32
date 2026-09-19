@@ -405,7 +405,17 @@ void loop() {
           }
         }
       } else if (tripOverlayActive) {
-        if (backPressed) {
+        if (joySwHeldEdge) {
+          // R-20b (owner: "there is no option to edit those values from the
+          // remote"): the SW press that opened this readout CONTINUED into a
+          // hold — the hold edge fires while the overlay is open because the
+          // press edge always lands first. Hand off to the two-field
+          // Trim + Max-steer editor (this is what makes the editor reachable).
+          tripOverlayActive = false;
+          trimEditorActive = true;
+          trimEditorField = 0;  // open on Trim, like a direct hold
+          displayNeedsUpdate = true;
+        } else if (backPressed) {
           tripOverlayActive = false;
           displayNeedsUpdate = true;
         } else if (selectEdgePressed) {

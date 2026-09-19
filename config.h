@@ -9,7 +9,7 @@
 
 // ---- R-14 project identity (single source; boot splash + docs) ----
 #define FW_NAME    "Esp32 Remote"
-#define FW_VERSION "1.6.4"  // R-20: fixed-speed 2WD1M drive + right-stick speed steps + two-field SW editor (trim + steer)
+#define FW_VERSION "1.6.5"  // R-20b: SW press->hold handoff makes the trim/steer editor reachable from the trip overlay
 #define FW_VENDOR  "GENUM SOLUTIONS PVT. LTD."
 
 // ---- R-37 OTA (over-the-air) update identity (round-10, v1.6.0) ----
