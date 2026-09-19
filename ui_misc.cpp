@@ -63,16 +63,19 @@ bool draw2wd1mOverlays() {
   const int bodyH = u8g2.getDisplayHeight() - TOP_BAR_HEIGHT - BOTTOM_STATUS_HEIGHT;
 
   if (trimEditorActive) {
+    // R-20: two-field editor — Trim and Max steer, both editable, both sent
+    // on Select (TRIM<n> + STEER<n>; the car persists + echoes via STATE).
+    const bool trimSel = (trimEditorField == 0);
     u8g2.setFont(FONT_SMALL);
     char l1[24];
-    snprintf(l1, sizeof(l1), "Trim: %+d", trimValue);
-    u8g2.drawStr(4, bodyY + 12, l1);
+    snprintf(l1, sizeof(l1), "%s Trim: %+d", trimSel ? ">" : " ", trimValue);
+    u8g2.drawStr(4, bodyY + 14, l1);
+    char l2[24];
+    snprintf(l2, sizeof(l2), "%s Steer: %d", trimSel ? " " : ">", steerValue);
+    u8g2.drawStr(4, bodyY + 28, l2);
     u8g2.setFont(FONT_TINY);
-    u8g2.drawStr(4, bodyY + 24, "joystick = trim  SEL=send");
-    u8g2.drawStr(4, bodyY + 34, "BACK = cancel");
-    char l4[24];
-    snprintf(l4, sizeof(l4), "Trim: %+d", trimValue);
-    u8g2.drawStr(4, bodyY + 46, l4);
+    u8g2.drawStr(4, bodyY + 42, "L/R field  U/D edit");
+    u8g2.drawStr(4, bodyY + 52, "SEL=send  BACK=exit");
     u8g2.sendBuffer();
     return true;
   }

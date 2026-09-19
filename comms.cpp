@@ -362,26 +362,14 @@ void processDriveForCurrentMode() {
   int rightCenterX = leftCenterX;
 #endif
 
-  // Compute signed SPD value (forward positive). The magnitude is quantized to
-  // SPEED_STEP inside SPEED_MIN..SPEED_MAX exactly like the BT-mode joystick,
-  // so the car echoes clean 5-unit steps and the UI never shows odd values.
+  // R-20 (owner: "the speed of the car will be fixed for now, not gradually
+  // increasing"): the LEFT stick picks FORWARD/BACKWARD only — the magnitude
+  // is always the speed SETTING (speedValue). Right-stick Y steps that
+  // setting (handled in the main loop); there is no proportional ramping.
   int dy = smLeftY - leftCenterY;
   int spdRaw = 0;
   if (abs(dy) > DEADZONE) {
-    float frac;
-    if (dy < 0) {
-      float denom = (float)(leftCenterY - ADC_MIN_VAL);
-      if (denom < 100.0f) denom = 100.0f;
-      frac = (float)(leftCenterY - smLeftY) / denom;
-    } else {
-      float denom = (float)(ADC_MAX_VAL - leftCenterY);
-      if (denom < 100.0f) denom = 100.0f;
-      frac = (float)(smLeftY - leftCenterY) / denom;
-    }
-    if (frac < 0.0f) frac = 0.0f;
-    if (frac > 1.0f) frac = 1.0f;
-    int mag = quantizeSpeedToStep((int)roundf(frac * 255.0f), SPEED_STEP);
-    spdRaw = (dy < 0) ? mag : -mag;
+    spdRaw = (dy < 0) ? speedValue : -speedValue;
   }
 
   // Compute servo deviation from center (90) from the right joystick horizontal.
@@ -591,6 +579,7 @@ void parseTelemetryLine(const char *line) {
     int trim = INT32_MIN;
     int trip = INT32_MIN;    // R-19 (FIN-45): car's TRIP= (avg |speed|)
     int msteer = INT32_MIN;  // R-19: car's MSTEER= (max |steer deviation|)
+    int steerLim = INT32_MIN; // R-20: car's STEER= (steering travel limit)
     char statusTok[128] = "";
     // R-10: CAP=STUB flag has no '=value' — it is a bare token; collect it.
     bool capStub = false;
@@ -625,6 +614,8 @@ void parseTelemetryLine(const char *line) {
         trip = atoi(v);
       } else if (strcmp(k, "MSTEER") == 0) {
         msteer = atoi(v);
+      } else if (strcmp(k, "STEER") == 0) {
+        steerLim = atoi(v);
       } else if (strcmp(k, "STATUS") == 0) {
         strncpy(statusTok, v, sizeof(statusTok) - 1);
         statusTok[sizeof(statusTok) - 1] = '\0';
@@ -666,6 +657,16 @@ void parseTelemetryLine(const char *line) {
     }
     if (msteer != INT32_MIN && maxSteerValue != msteer) {
       maxSteerValue = msteer;
+      displayNeedsUpdate = true;
+    }
+    // R-20: mirror the car's steering travel limit (car truth). Skipped while
+    // the SW editor is open — the local edit wins until Select commits.
+    if (steerLim != INT32_MIN && !trimEditorActive &&
+        steerLim >= STEER_LIMIT_MIN && steerLim <= STEER_LIMIT_MAX &&
+        steerValue != steerLim) {
+      steerValue = steerLim;
+      previewSteer = steerLim;
+      savePersistentState();
       displayNeedsUpdate = true;
     }
     return;

@@ -44,6 +44,7 @@ extern int speedValue;
 
 // Steering limit (2WD1M mode): the top-bar right field shows this instead of speed.
 extern int steerValue;           // user-set MAXIMUM allowable steering angle (STEER_MIN..STEER_MAX)
+extern int trimEditorField;      // R-20: SW editor field — 0 = Trim, 1 = Max steer
 extern int previewSteer;         // live joystick-derived servo angle while driving (clamped by steerValue)
 extern int trimValue;            // R-19 (FIN-45): 2WD1M steering trim −45..+45 (car-persisted; mirrored from STATE)
 extern int tripAvgValue;         // R-19: car's TRIP= (avg |speed| over moving seconds) from STATE

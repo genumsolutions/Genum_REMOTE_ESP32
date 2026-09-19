@@ -9,7 +9,7 @@
 
 // ---- R-14 project identity (single source; boot splash + docs) ----
 #define FW_NAME    "Esp32 Remote"
-#define FW_VERSION "1.6.3"  // R-19: 2WD1M SW trip overlay + trim editor; top-right slot = SPEED in all modes
+#define FW_VERSION "1.6.4"  // R-20: fixed-speed 2WD1M drive + right-stick speed steps + two-field SW editor (trim + steer)
 #define FW_VENDOR  "GENUM SOLUTIONS PVT. LTD."
 
 // ---- R-37 OTA (over-the-air) update identity (round-10, v1.6.0) ----
@@ -118,6 +118,12 @@
 // Half-sweep of joystick steering before the limit clamp is applied.
 // 90 => raw joystick sweep of 0..180; the limit then clamps it if smaller.
 #define STEER_HALF_RANGE       90
+// R-20: steering servo travel limit (STEER token range) — matches the cars'
+// car-persisted limit (max |servo − 90|). The top-right slot stays SPEED in
+// every mode; the limit is edited in the 2WD1M SW editor and mirrored from
+// the car's STATE ;STEER= (car truth).
+#define STEER_LIMIT_MIN        10
+#define STEER_LIMIT_MAX        90
 
 #define RECONNECT_PROMPT_TIMEOUT_MS  10000
 

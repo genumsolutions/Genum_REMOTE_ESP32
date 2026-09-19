@@ -34,6 +34,7 @@ int speedValue = 170;
 
 // Steering limit (2WD1M mode)
 int steerValue = STEER_DEFAULT;
+int trimEditorField = 0;  // R-20: SW editor field — 0 = Trim, 1 = Max steer
 int previewSteer = STEER_DEFAULT;
 // R-19 (FIN-45): 2WD1M steering trim + SW overlays + trip mirrors
 int trimValue = 0;

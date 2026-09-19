@@ -365,23 +365,41 @@ void loop() {
     // editor (hold). Consume input before the per-mode SW dispatch.
     if (uiIsDashboard() && modeIndex == MODE_2WD1M) {
       if (trimEditorActive) {
+        // R-20 (owner: "make max steer AND trim editable from the remote"): the
+        // editor has TWO fields — TRIM (±1) and the STEERING LIMIT (±5). Left/
+        // right switch the field, up/down edit the highlighted value, Select
+        // sends BOTH (TRIM<n> + STEER<n>), Back cancels. Car truth echoes back
+        // via STATE TRIM=/STEER= and re-syncs every surface.
         if (backPressed) {
           trimEditorActive = false;
+          trimEditorField = 0;
           displayNeedsUpdate = true;
         } else if (selectEdgePressed) {
-          char cmd[12];
+          char cmd[16];
           snprintf(cmd, sizeof(cmd), "TRIM%d", trimValue);
           enqueueBTCommand(cmd, true, false);  // car persists + echoes via STATE
+          snprintf(cmd, sizeof(cmd), "STEER%d", steerValue);
+          enqueueBTCommand(cmd, true, false);
           trimEditorActive = false;
-          char buf[24]; snprintf(buf, sizeof(buf), "Trim:%+d sent", trimValue);
+          trimEditorField = 0;
+          char buf[28]; snprintf(buf, sizeof(buf), "Trim:%+d Steer:%d", trimValue, steerValue);
           setStatus(buf);
+          savePersistentState();
           displayNeedsUpdate = true;
         } else {
           static unsigned long lastTrimNav = 0;
           if ((navUp || navDown || navLeft || navRight) && (millis() - lastTrimNav > 150)) {
-            trimValue += (navUp || navRight) ? 1 : -1;
-            if (trimValue < TRIM_MIN) trimValue = TRIM_MIN;
-            if (trimValue > TRIM_MAX) trimValue = TRIM_MAX;
+            if (navLeft || navRight) {
+              trimEditorField = navRight ? 1 : 0;  // right → Steer, left → Trim
+            } else if (trimEditorField == 0) {
+              trimValue += (navUp ? 1 : -1);
+              if (trimValue < TRIM_MIN) trimValue = TRIM_MIN;
+              if (trimValue > TRIM_MAX) trimValue = TRIM_MAX;
+            } else {
+              steerValue += (navUp ? STEER_STEP : -STEER_STEP);
+              if (steerValue < STEER_LIMIT_MIN) steerValue = STEER_LIMIT_MIN;
+              if (steerValue > STEER_LIMIT_MAX) steerValue = STEER_LIMIT_MAX;
+            }
             lastTrimNav = millis();
             displayNeedsUpdate = true;
           }
@@ -399,6 +417,7 @@ void loop() {
         }
       } else if (joySwHeldEdge && isConnected()) {
         trimEditorActive = true;
+        trimEditorField = 0;  // R-20: editor opens on the Trim field
         displayNeedsUpdate = true;
       } else if (joySwPressedEdge && isConnected()) {
         tripOverlayActive = true;
@@ -555,15 +574,6 @@ void loop() {
               setTopFieldLocal(TOP_NONE);
               savePersistentState();  // persist confirmed speed for boot restore
               displayNeedsUpdate = true;
-            } else if (currentTopField == TOP_STEER) {
-              // Just record the maximum allowable steering limit - never move the servo here.
-              char buf[48]; snprintf(buf, sizeof(buf), "Steer limit:%d", steerValue);
-              setStatus(buf);
-              setComingSoon(false);
-              savePersistentState();
-              inputMode = INPUT_DRIVE;
-              setTopFieldLocal(TOP_NONE);
-              displayNeedsUpdate = true;
             } else {
               inputMode = INPUT_DRIVE;
               setTopFieldLocal(TOP_NONE);
@@ -582,9 +592,10 @@ void loop() {
               displayNeedsUpdate = true;
               lastNavTime = millis();
             } else if (navRight) {
-              int fieldMode = (previewModeIndex != -1 && previewModeIndex >= 0 && previewModeIndex < MODE_COUNT) ? previewModeIndex : modeIndex;
-              if (fieldMode == MODE_2WD1M) setTopFieldLocal(TOP_STEER);
-              else setTopFieldLocal(TOP_SPEED);
+              // R-20 (owner: speed editable in 2WD1M too): the right NAV field
+              // is SPEED in EVERY mode — the steer limit lives in the SW
+              // editor (trim + max steer), never the top bar.
+              setTopFieldLocal(TOP_SPEED);
               displayNeedsUpdate = true;
               lastNavTime = millis();
             } else if (navUp) {
@@ -592,13 +603,6 @@ void loop() {
                 if (previewModeIndex == -1) previewModeIndex = modeIndex;
                 previewModeIndex = previewStep(previewModeIndex, -1);
                 displayNeedsUpdate = true;
-              } else if (currentTopField == TOP_STEER) {
-                int oldSteer = steerValue;
-                steerValue = clampInt(steerValue + STEER_STEP, STEER_MIN, STEER_MAX);
-                if (steerValue != oldSteer) {
-                  steerPreviewActive = false;
-                  displayNeedsUpdate = true;
-                }
               } else {
                 int oldSpeed = speedValue;
                 speedValue = clampInt(speedValue + SPEED_STEP, SPEED_MIN, SPEED_MAX);
@@ -610,13 +614,6 @@ void loop() {
                 if (previewModeIndex == -1) previewModeIndex = modeIndex;
                 previewModeIndex = previewStep(previewModeIndex, +1);
                 displayNeedsUpdate = true;
-              } else if (currentTopField == TOP_STEER) {
-                int oldSteer = steerValue;
-                steerValue = clampInt(steerValue - STEER_STEP, STEER_MIN, STEER_MAX);
-                if (steerValue != oldSteer) {
-                  steerPreviewActive = false;
-                  displayNeedsUpdate = true;
-                }
               } else {
                 int oldSpeed = speedValue;
                 speedValue = clampInt(speedValue - SPEED_STEP, SPEED_MIN, SPEED_MAX);
@@ -657,6 +654,28 @@ void loop() {
         if (uiIsDashboard() && inputMode == INPUT_DRIVE && !uiIsReturnConfirmationActive() && !uiIsNetworkMenu() &&
             !trimEditorActive && !tripOverlayActive) {
           processDriveForCurrentMode();
+
+          // R-20 (owner: "the right joysticks up and down should change the
+          // current speed"): right-stick Y (the navUp/navDown source on
+          // dual-joystick builds) STEPS the fixed speed setting while driving
+          // 2WD1M — 5-unit grid, 150 ms repeat, throttle-free (a bare SPD<n> is
+          // a setting, not a drive). Single-joystick builds are excluded: there
+          // the stick Y IS the throttle, so speed steps come from NAV only.
+#ifdef JOY2_X_PIN
+          if (modeIndex == MODE_2WD1M) {
+            static unsigned long lastSpdStepMs = 0;
+            if ((navUp || navDown) && (millis() - lastSpdStepMs >= 150)) {
+              int oldSpeed = speedValue;
+              speedValue = clampInt(speedValue + (navUp ? SPEED_STEP : -SPEED_STEP),
+                                    SPEED_MIN, SPEED_MAX);
+              if (speedValue != oldSpeed) {
+                savePersistentState();
+                displayNeedsUpdate = true;
+              }
+              lastSpdStepMs = millis();
+            }
+          }
+#endif
         }
 
         // R-33: bounded re-send / grace-timeout handling for the in-flight
