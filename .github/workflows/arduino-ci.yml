@@ -1,0 +1,36 @@
+name: Arduino CI — Genum_REMOTE_ESP32
+
+# Compile-gate the remote firmware. This job does NOT touch the device — it only
+# proves the sketch still compiles for the exact fqbn the owner flashes
+# (`esp32:esp32:esp32:PartitionScheme=min_spiffs` — 1.9 MB APP × 2 OTA slots +
+# 128 KB SPIFFS, Arduino core 3.3.11) and reports the flash/SRAM deltas so the
+# round-13 matrix rows (R-20/R-20b/R-21, marked "compile figure PENDING") get
+# real numbers.
+#
+# Pass = compiles clean. Fail = sketch no longer builds → push/PR is blocked
+# until fixed. This closes the "PENDING — no arduino-cli on the dev machine"
+# gap without requiring anything local.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile sketch
+        uses: arduino/compile-sketches@v1
+        with:
+          fqbn: esp32:esp32:esp32:PartitionScheme=min_spiffs
+          platforms: |
+            - name: esp32:esp32
+              version: 3.3.11
+          libraries: |
+            - name: U8g2
+          enable-deltas-report: true
+          enable-size-deltas-report: true
