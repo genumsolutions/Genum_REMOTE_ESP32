@@ -61,35 +61,30 @@ int quantizeSpeedToStep(int v, int step) {
 bool draw2wd1mOverlays() {
   const int bodyY = TOP_BAR_HEIGHT;
   const int bodyH = u8g2.getDisplayHeight() - TOP_BAR_HEIGHT - BOTTOM_STATUS_HEIGHT;
+  const int bodyX = 0;
 
   if (trimEditorActive) {
-    // R-20: two-field editor — Trim and Max steer, both editable, both sent
-    // on Select (TRIM<n> + STEER<n>; the car persists + echoes via STATE).
-    const bool trimSel = (trimEditorField == 0);
+    // R-20: two-field editor — Trim and Steer, both editable, both sent on
+    // Select (TRIM<n> + STEER<n>). R-21: the two guide rows are gone and the
+    // two data rows are bottom-anchored inside the body band (the old fixed
+    // baselines pushed the last line past the bottom of the 128x64 OLED).
     u8g2.setFont(FONT_SMALL);
+    const int reservedBottom = BOTTOM_STATUS_HEIGHT + 4;
+    const int usableTop = bodyY + BODY_TOP_PADDING;
+    const int usableBottom = bodyY + bodyH - reservedBottom;
+    int usableH = usableBottom - usableTop;
+    if (usableH < 24) usableH = 24;
+    const int bands = 2;
+    int bandH = usableH / bands;
+    if (bandH < 12) bandH = 12;
+
+    const bool trimSel = (trimEditorField == 0);
     char l1[24];
     snprintf(l1, sizeof(l1), "%s Trim: %+d", trimSel ? ">" : " ", trimValue);
-    u8g2.drawStr(4, bodyY + 14, l1);
+    u8g2.drawStr(bodyX + 4, usableTop + bandH / 2, l1);
     char l2[24];
     snprintf(l2, sizeof(l2), "%s Steer: %d", trimSel ? " " : ">", steerValue);
-    u8g2.drawStr(4, bodyY + 28, l2);
-    u8g2.setFont(FONT_TINY);
-    u8g2.drawStr(4, bodyY + 42, "L/R field  U/D edit");
-    u8g2.drawStr(4, bodyY + 52, "SEL=send  BACK=exit");
-    u8g2.sendBuffer();
-    return true;
-  }
-
-  if (tripOverlayActive) {
-    u8g2.setFont(FONT_SMALL);
-    char l1[28];
-    snprintf(l1, sizeof(l1), "Trip: %u", (unsigned)tripAvgValue);
-    u8g2.drawStr(4, bodyY + 12, l1);
-    char l2[28];
-    snprintf(l2, sizeof(l2), "Max steer: %d", maxSteerValue);
-    u8g2.drawStr(4, bodyY + 24, l2);
-    u8g2.setFont(FONT_TINY);
-    u8g2.drawStr(4, bodyY + 36, "BACK: close  SEL: reset");
+    u8g2.drawStr(bodyX + 4, usableTop + bandH + bandH / 2, l2);
     u8g2.sendBuffer();
     return true;
   }
@@ -349,7 +344,7 @@ void drawDashboard() {
   drawTopLine(modeName, speedValue);
 
   // R-19 (FIN-45): 2WD1M SW overlays replace the body (top line stays).
-  if ((trimEditorActive || tripOverlayActive) && modeIndex == MODE_2WD1M) {
+  if (trimEditorActive && modeIndex == MODE_2WD1M) {
     if (draw2wd1mOverlays()) return;
   }
 

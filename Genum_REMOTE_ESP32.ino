@@ -325,7 +325,7 @@ void loop() {
 
     // R-19 (FIN-45): while a 2WD1M overlay is open, BACK closes the overlay
     // (handled below) instead of leaving the dashboard.
-    if (!uiIsNetworkMenu() && backPressed && !trimEditorActive && !tripOverlayActive) {
+    if (!uiIsNetworkMenu() && backPressed && !trimEditorActive) {
       uiHandleBackPressed();
       displayNeedsUpdate = true;
     }
@@ -361,15 +361,20 @@ void loop() {
       }
     }
 
-    // R-19 (FIN-45): 2WD1M SW overlays — trip readout (short press) + trim
-    // editor (hold). Consume input before the per-mode SW dispatch.
+    // R-19 (FIN-45): 2WD1M SW overlay — trim/steer editor (hold ≥600 ms).
+    // R-21 (owner): the old press-then-trip-preview-then-editor flow is gone.
+    // The press edge no longer arms a "Trip/Max steer" readout, so the hold
+    // opens the editor DIRECTLY (no brief data-preview flash before it).
+    // Consume input before the per-mode SW dispatch.
     if (uiIsDashboard() && modeIndex == MODE_2WD1M) {
       if (trimEditorActive) {
         // R-20 (owner: "make max steer AND trim editable from the remote"): the
-        // editor has TWO fields — TRIM (±1) and the STEERING LIMIT (±5). Left/
-        // right switch the field, up/down edit the highlighted value, Select
-        // sends BOTH (TRIM<n> + STEER<n>), Back cancels. Car truth echoes back
-        // via STATE TRIM=/STEER= and re-syncs every surface.
+        // editor has TWO fields — TRIM (±1) and the STEERING LIMIT (±5).
+        // R-21 (owner): the LEFT stick's UP/DOWN switches the field (was its
+        // left/right), and the edit stick (right-stick U/D on dual-stick
+        // builds; the freed left-stick L/R on single-stick) edits the value.
+        // Select sends BOTH (TRIM<n> + STEER<n>), Back cancels. Car truth
+        // echoes back via STATE TRIM=/STEER= and re-syncs every surface.
         if (backPressed) {
           trimEditorActive = false;
           trimEditorField = 0;
@@ -388,15 +393,32 @@ void loop() {
           displayNeedsUpdate = true;
         } else {
           static unsigned long lastTrimNav = 0;
-          if ((navUp || navDown || navLeft || navRight) && (millis() - lastTrimNav > 150)) {
-            if (navLeft || navRight) {
-              trimEditorField = navRight ? 1 : 0;  // right → Steer, left → Trim
+          // Left stick U/D selects the field (up → Trim, down → Steer).
+          bool fieldSwitch = joy1NavUp || joy1NavDown;
+          // Edit stick: right-stick U/D on dual-stick builds, else the left
+          // stick's L/R axis (freed by the axis swap above).
+#ifdef JOY2_X_PIN
+          bool editIntent = (navUp || navDown);
+#else
+          bool editIntent = (navLeft || navRight);
+#endif
+          if ((fieldSwitch || editIntent) && (millis() - lastTrimNav > 150)) {
+            if (fieldSwitch) {
+              trimEditorField = joy1NavDown ? 1 : 0;  // down → Steer, up → Trim
             } else if (trimEditorField == 0) {
+#ifdef JOY2_X_PIN
               trimValue += (navUp ? 1 : -1);
+#else
+              trimValue += (navRight ? 1 : -1);
+#endif
               if (trimValue < TRIM_MIN) trimValue = TRIM_MIN;
               if (trimValue > TRIM_MAX) trimValue = TRIM_MAX;
             } else {
+#ifdef JOY2_X_PIN
               steerValue += (navUp ? STEER_STEP : -STEER_STEP);
+#else
+              steerValue += (navRight ? STEER_STEP : -STEER_STEP);
+#endif
               if (steerValue < STEER_LIMIT_MIN) steerValue = STEER_LIMIT_MIN;
               if (steerValue > STEER_LIMIT_MAX) steerValue = STEER_LIMIT_MAX;
             }
@@ -404,33 +426,9 @@ void loop() {
             displayNeedsUpdate = true;
           }
         }
-      } else if (tripOverlayActive) {
-        if (joySwHeldEdge) {
-          // R-20b (owner: "there is no option to edit those values from the
-          // remote"): the SW press that opened this readout CONTINUED into a
-          // hold — the hold edge fires while the overlay is open because the
-          // press edge always lands first. Hand off to the two-field
-          // Trim + Max-steer editor (this is what makes the editor reachable).
-          tripOverlayActive = false;
-          trimEditorActive = true;
-          trimEditorField = 0;  // open on Trim, like a direct hold
-          displayNeedsUpdate = true;
-        } else if (backPressed) {
-          tripOverlayActive = false;
-          displayNeedsUpdate = true;
-        } else if (selectEdgePressed) {
-          enqueueBTCommand("TRIPRESET", true, false);
-          tripAvgValue = 0;
-          maxSteerValue = 0;
-          setStatus("Trip reset");
-          displayNeedsUpdate = true;
-        }
       } else if (joySwHeldEdge && isConnected()) {
         trimEditorActive = true;
         trimEditorField = 0;  // R-20: editor opens on the Trim field
-        displayNeedsUpdate = true;
-      } else if (joySwPressedEdge && isConnected()) {
-        tripOverlayActive = true;
         displayNeedsUpdate = true;
       }
     }
@@ -540,7 +538,7 @@ void loop() {
       // suppressed while the saved-networks menu is open.
       if (isConnected() && !uiIsNetworkMenu()) {
         if (uiIsDashboard() && selectEdgePressed && !uiIsReturnConfirmationActive() &&
-            !trimEditorActive && !tripOverlayActive) {
+            !trimEditorActive) {
           if (inputMode == INPUT_DRIVE) {
             // Enter NAV mode to adjust the top-bar fields (mode / speed / steer
             // limit). Nothing is changed or sent while driving.
@@ -593,7 +591,7 @@ void loop() {
         }
 
         if (uiIsDashboard() && inputMode == INPUT_NAV && !uiIsReturnConfirmationActive() &&
-            !trimEditorActive && !tripOverlayActive) {
+            !trimEditorActive) {
           static unsigned long lastNavTime = 0;
           const unsigned long NAV_DEBOUNCE = 120;
           if (millis() - lastNavTime > NAV_DEBOUNCE) {
@@ -635,7 +633,7 @@ void loop() {
         }
 
         if (uiIsDashboard() && inputMode == INPUT_DRIVE && !uiIsReturnConfirmationActive() &&
-            !trimEditorActive && !tripOverlayActive) {
+            !trimEditorActive) {
           // Speed and steering limit are NEVER changed live while driving.
           // They are only adjustable in NAV mode while the respective top-bar
           // field is highlighted (Select enters NAV, Select again confirms and
@@ -662,7 +660,7 @@ void loop() {
         // AUTO, the confirmation prompt, or the network menu — saturating the car
         // BT RX there dropped the mode-change commit token (R-33 slow-mode-out).
         if (uiIsDashboard() && inputMode == INPUT_DRIVE && !uiIsReturnConfirmationActive() && !uiIsNetworkMenu() &&
-            !trimEditorActive && !tripOverlayActive) {
+            !trimEditorActive) {
           processDriveForCurrentMode();
 
           // R-20 (owner: "the right joysticks up and down should change the

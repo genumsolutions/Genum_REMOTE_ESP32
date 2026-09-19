@@ -41,7 +41,6 @@ int trimValue = 0;
 int tripAvgValue = 0;
 int maxSteerValue = 0;
 bool trimEditorActive = false;
-bool tripOverlayActive = false;
 bool steerPreviewActive = false;
 
 // Timing

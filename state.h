@@ -50,9 +50,8 @@ extern int trimValue;            // R-19 (FIN-45): 2WD1M steering trim −45..+4
 extern int tripAvgValue;         // R-19: car's TRIP= (avg |speed| over moving seconds) from STATE
 extern int maxSteerValue;       // R-19: car's MSTEER= (max |steer deviation| seen) from STATE
 
-// R-19: 2WD1M SW overlays — trip readout (short) and trim editor (hold).
+// R-19: 2WD1M SW overlay — trim/steer editor modal (hold).
 extern bool trimEditorActive;    // joystick-driven trim editor modal (2WD1M only)
-extern bool tripOverlayActive;   // trip/max-steer readout overlay (2WD1M only)
 extern bool steerPreviewActive;  // true when previewSteer should be shown
 
 // Timing
