@@ -391,6 +391,20 @@
 - Verify (owner): AUTO mode — I value visible immediately, before any PID editor.
   Flash via OTA or USB per CATALOG.
 
+## R-20b — editor reachable (2026-09-19, v1.6.5)
+- **Owner report after v1.6.4: the Trim + Max-steer editor was never reachable.**
+  Root cause: the SW **press** edge opens the trip overlay first (press always
+  precedes hold), and the 600 ms **hold** edge then fired INSIDE the
+  trip-overlay branch where nothing consumed it — every press/hold landed on the
+  readout, which only SHOWS max-steer (exactly the owner's "editor window with
+  max steer but no option to edit").
+- Fix: while the trip overlay is open, a SW hold edge now hands off to the
+  two-field editor (opens on Trim) — press→hold = readout→editor, and a short
+  press still opens/closes the readout. All R-19 semantics preserved.
+- Verify (owner): in 2WD1M — SW press = trip readout; keep holding ≥600 ms =
+  the EDITOR ("> Trim", "Steer"); L/R switch field, U/D edit, SEL sends
+  TRIM+STEER (car echoes via STATE), BACK exits.
+
 ## R-20 — fixed-speed 2WD1M + two-field editor (2026-09-19, v1.6.4, UNPUSHED)
 - **Fixed-speed drive (owner: "the speed of the car will be fixed for now, not
   gradually increasing")**: `processDriveForCurrentMode()` no longer maps stick
