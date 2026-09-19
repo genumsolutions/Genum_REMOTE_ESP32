@@ -1,8 +1,9 @@
-# NEXT SESSION — Genum_REMOTE_ESP32 (R-21: balance telemetry fix; R-20/R-20b shipped 2026-09-19)
+# NEXT SESSION — Genum_REMOTE_ESP32 (R-21 pushed v1.6.6; R-20/R-20b shipped 2026-09-19)
 
-**Current state:** v1.6.5 pushed (`5d2b1f4` fix + `660ed92` docs; R-20 feat was
-`bdb0d4f`). R-21 (balance telemetry, UNCOMPILED in this tree — see item 1). Tree
-clean, `main` == origin.
+**Current state:** **v1.6.6** in `config.h` — R-21 fix `90735ea` + docs `748a256` +
+FW_VERSION bump `ff02bb8`, all pushed (`main` == origin, tree clean). R-20 `bdb0d4f`,
+R-20b `5d2b1f4` already in. **Still UNCOMPILED in this tree** (no arduino-cli — see
+item 1).
 
 ## Open items
 
@@ -18,10 +19,12 @@ clean, `main` == origin.
    - `ui_autonomous.cpp` `drawAutoDashboard`: `offBuf` = `OFF:%.1f` (dropped the
      invalid `\xB0` byte + 2nd decimal) so the wide-OFF truncation cascade no
      longer strips OUT down to "OUT:" — full `OUT:nnn` value now always renders.
-   - ⏳ **OWNER: compile + OTA** (candidate v1.6.6).
-2. ⏳ **OWNER: compile v1.6.5** (arduino-cli not on the dev machine — R-20/R-20b
-   figures PENDING). Expected delta vs v1.6.3 (1,753,399 B / 89% min_spiffs):
-   small (editor handoff branch + speed-step block); 89% still fits but verify.
+   - `config.h` `FW_VERSION` bumped to `"1.6.6"` (`ff02bb8`).
+   - ⏳ **OWNER: compile + OTA** (v1.6.6 — uncompiled in this tree).
+2. ⏳ **COMPILE (covers v1.6.6)** — R-20 {`bdb0d4f`} / R-20b {`5d2b1f4`} / R-21
+   {`90735ea`+`ff02bb8`} figures ALL PENDING (arduino-cli not on the dev machine).
+   Expected delta vs v1.6.3 (1,753,399 B / 89% min_spiffs): small (editor handoff
+   branch + speed-step block + telemetry tweaks); 89% still fits but verify.
 3. ⏳ **OWNER: OTA upload + verify** (flash procedure = round-10 §6, OTA only):
    - Top-right slot = SPEED in ALL modes; NAV left/right = MODE ↔ SPEED; U/D
      edits the highlighted field; SEL commits + persists.
@@ -34,10 +37,12 @@ clean, `main` == origin.
      steer ±5), SEL sends `TRIM<n>` + `STEER<n>`, BACK exits.
    - Car-truth mirror: STATE `;STEER=` updates `steerValue` + persists
      (suppressed while the editor is open).
-4. 🔜 **FIN-36:** version-defining commit for `v1.6.5` = `5d2b1f4` (same audit
-   note as the car re: feat-vs-fix target — decide at audit time).
-5. 🔜 **RELEASE-NOTES-DRAFT.md** (guide/, FIN-35) still describes v1.6.3 —
-   refresh to v1.6.5 with the R-20/R-20b bullets when the device gate passes.
+4. 🔜 **FIN-36:** version-defining commit for `v1.6.6` = `ff02bb8` (the config.h
+    bump; same feat-vs-fix debate as the car — decided 2026-09-19 in the guide
+    audit: bump commit wins. Tag NOT created until after the device gate).
+5. ✅ **RELEASE-NOTES-DRAFT.md** (guide/, FIN-35) refreshed to **v1.6.6** with the
+   R-20/R-20b/R-21 bullets (2026-09-19). Compile figures still PENDING — refresh
+   the build line after the OWNER compile.
 
 ## Do-not-regress
 
