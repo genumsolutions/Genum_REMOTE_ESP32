@@ -3,7 +3,7 @@
 > 🔁 **RESUME POINT (2026-09-19): `TRACKS/NEXT-SESSION.md`** — R-20 (v1.6.4) +
 > R-20b (v1.6.5) shipped & pushed: fixed-speed 2WD1M, right-stick speed steps,
 > SPEED NAV-editable in all modes, two-field SW editor reachable via press→hold
-> handoff. Open: owner compile (figures PENDING) + OTA + verify.
+> handoff. Open: OTA + verify (compile figures CI-verified 2026-09-20).
 
 > 🆕 **2026-09-17 — FINALIZATION PHASE.** Release plan: `../../guide/RELEASE-FINALIZATION-PLAN.md`,
 > checklist `../../guide/FINALIZATION-TODO.md`, failsafe `../../guide/FINALIZATION-FAILSAFE.md`.
@@ -429,7 +429,7 @@
 - **Car-truth mirror**: STATE `;STEER=` (10..90) updates `steerValue` + persists
   (skipped while the editor is open) — remote/app/car stay in sync as soon as the
   link syncs.
-- Compile: PENDING (arduino-cli not installed this machine — owner compiles).
+- Compile: ✅ CI-verified 2026-09-20 (arduino compile-sketches, `min_spiffs`, core 3.3.11): **1,753,183 B (89%) / RAM 73,036 B (22%)** — 0 errors. Single build covers v1.6.4→v1.6.6 as pushed (R-20/R-20b/R-21/R-21b all in source).
 - Verify (owner): 2WD1M — hold a direction: speed constant (no ramp); right-stick
   up/down changes it; NAV top-right speed edits in every mode; SW hold → toggle
   Trim/Max steer, commit both; bar/status calm (car side).

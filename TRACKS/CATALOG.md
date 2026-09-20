@@ -62,7 +62,7 @@ Timing: `DRIVE_RESEND_MS` 30, `QUEUE_INTERVAL_MS` 50, `TELEMETRY_FRESH_MS` 5000,
 | Board / core | `esp32:esp32:esp32`, Arduino core 3.3.11 |
 | Partition | **`min_spiffs`** since round-10/R-37 (v1.6.0): **1.9 MB APP × 2 OTA slots + 128 KB SPIFFS** (`PartitionScheme=min_spiffs`) |
 | Libraries | U8g2; BluetoothSerial + WiFi + ArduinoOTA + Preferences (core) |
-| Last build | ✅ **1,753,399 B flash (89% min_spiffs) / 73,028 B RAM (22%)** — **v1.6.3 + R-19** (2WD1M SW short = trip overlay, SW hold ≥600 ms = trim editor; top-right slot = SPEED in all modes; dedicated `lastTrim` key; per-STATE TRIM dedupe) — supersedes v1.6.2 + R-18 AUTO-I (1,752,115 B) and v1.6.1 + R-38 round-13 typography (1,752,091 B). arduino-cli + core 3.3.11 (2026-09-19). **Compile-verified; device flash/verify pending (owner OTA queue)** — ⚠️ **v1.6.4 (R-20) is in source, compile PENDING** (owner build required; arduino-cli unavailable on the dev machine at edit time) |
+| Last build | ✅ **1,753,183 B flash (89% min_spiffs) / 73,036 B RAM (22%)** — **v1.6.6** (R-20 fixed-speed 2WD1M + two-field editor, R-20b press→hold handoff, R-21 balance-telemetry clamps + `OFF:%+.2f` + AUTO `OUT:nnn`, R-21b editor-page clean-up) — supersedes v1.6.3 + R-19 (1,753,399 B, 2026-09-19), v1.6.2 + R-18 (1,752,115 B) and v1.6.1 + R-38 (1,752,091 B). **CI-verified 2026-09-20** (`arduino/compile-sketches@v1`, fqbn `min_spiffs`, core 3.3.11, run 35521040547) after the sketch-paths workflow fix. **Device flash/verify pending (owner OTA queue)** |
 | Command | `arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=min_spiffs"`; first flash via USB (COM port, 115200), every later update OTA (see README "Flash via OTA") |
 
 ### 6.1 R-8 · Flash headroom analysis (2026-09-14) — SUPERSEDED by R-37

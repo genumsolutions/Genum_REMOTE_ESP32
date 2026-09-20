@@ -21,11 +21,13 @@ item 1).
      invalid `\xB0` byte + 2nd decimal) so the wide-OFF truncation cascade no
      longer strips OUT down to "OUT:" — full `OUT:nnn` value now always renders.
    - `config.h` `FW_VERSION` bumped to `"1.6.6"` (`ff02bb8`).
-   - ⏳ **OWNER: compile + OTA** (v1.6.6 — uncompiled in this tree).
-2. ⏳ **COMPILE (covers v1.6.6)** — R-20 {`bdb0d4f`} / R-20b {`5d2b1f4`} / R-21
-   {`90735ea`+`ff02bb8`} figures ALL PENDING (arduino-cli not on the dev machine).
-   Expected delta vs v1.6.3 (1,753,399 B / 89% min_spiffs): small (editor handoff
-   branch + speed-step block + telemetry tweaks); 89% still fits but verify.
+   - ⏳ **OWNER: OTA** (v1.6.6 — compile CI-verified 2026-09-20: 1,753,183 B / 89%
+     min_spiffs / 73,036 B RAM, 0 errors, run 35521040547).
+2. ✅ **COMPILE (covered v1.6.6) — CI-verified 2026-09-20** (run 35521040547, after the
+   sketch-paths workflow fix; R-20 {`bdb0d4f`} / R-20b {`5d2b1f4`} / R-21
+   {`90735ea`+`ff02bb8`} + R-21b all in the one pushed build): **1,753,183 B (89%
+   min_spiffs) / RAM 73,036 B (22%) — 0 errors.** 89% still fits; figure recorded in
+   TODO.md R-20 + CATALOG.md + release notes.
 3. ⏳ **OWNER: OTA upload + verify** (flash procedure = round-10 §6, OTA only):
    - Top-right slot = SPEED in ALL modes; NAV left/right = MODE ↔ SPEED; U/D
      edits the highlighted field; SEL commits + persists.
@@ -61,7 +63,7 @@ item 1).
      UP/DOWN (`joy1NavUp/joy1NavDown`: up → Trim, down → Steer). EDIT stick stays
      U/D on dual-stick builds (`navUp/navDown`); on single-stick builds it falls
      back to the freed L/R axis. `tripOverlayActive` state + guards removed.
-   - ⏳ **OWNER: compile + OTA** (rides on v1.6.6, no bump).
+   - ⏳ **OWNER: OTA** (rides on v1.6.6, no bump; compile already CI-verified).
 
 ## Do-not-regress
 
