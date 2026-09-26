@@ -9,7 +9,7 @@
 
 // ---- R-14 project identity (single source; boot splash + docs) ----
 #define FW_NAME    "Esp32 Remote"
-#define FW_VERSION "1.6.6"  // R-21: balance AUTO telemetry fix (clamp OFF/OUT to car ranges, float OFF in CFG, OUT value always shown)
+#define FW_VERSION "1.6.7"  // version-hygiene bump after R-21; no firmware behaviour change
 #define FW_VENDOR  "GENUM SOLUTIONS PVT. LTD."
 
 // ---- R-37 OTA (over-the-air) update identity (round-10, v1.6.0) ----
