@@ -216,66 +216,8 @@ static bool drawAvailMarkBody(int idx) {
   return true;
 }
 
-// R-38 (round-13): ONE standard telemetry row for BOTH web frames — FONT_TINY
-// at a fixed 9 px rhythm. Replaces the R-23 per-line 6x10→5x8 auto-switch, so
-// the webserver-mode (ESP_SER) SSID/AP/IP rows render in the same single size +
-// rhythm as the ESP_CLI client frame. maxW is the fit guarantee inside the body;
-// clipToWidth() stays as a last-resort safety net, never the font-switcher.
-static void drawWebDataRow(int x, int ty, const char *label, const char *value, int maxW) {
-  char line[64];
-  snprintf(line, sizeof(line), "%s: %s", label, value);
-  u8g2.setFont(FONT_TINY);
-  clipToWidth(line, maxW, FONT_TINY);
-  u8g2.drawStr(x, ty, line);
-}
-
-// R-17 / R-19 (device-round-2, owner report): web-mode (ESP_SER server /
-// ESP_CLI client) body frame. No gate on `carWifi*` state — the frame ALWAYS
-// renders on mode entry (kills the slow/never ESP_CLI + gate-dependent ESP_SER
-// display). Data lines are drawn inside body y = TOP_BAR_HEIGHT..below-status
-// (14..54) under a clip window so nothing can draw under the bottom status bar
-// (was: 3rd line overflowing past it and hiding network name / broadcast IP).
-static void drawWebModeDashboard(bool isClient) {
-  const int bodyX = 0;
-  const int bodyY = TOP_BAR_HEIGHT;
-  const int bodyW = u8g2.getDisplayWidth();
-  const int bodyH = u8g2.getDisplayHeight() - TOP_BAR_HEIGHT - BOTTOM_STATUS_HEIGHT;
-  const int bodyBottomExcl = u8g2.getDisplayHeight() - BOTTOM_STATUS_HEIGHT;
-
-  u8g2.setDrawColor(0);
-  u8g2.drawBox(bodyX, bodyY, bodyW, bodyH);
-  u8g2.setDrawColor(1);
-
-  // Clip guard: nothing may draw into the bottom status bar band.
-  u8g2.setClipWindow(bodyX, bodyY, u8g2.getDisplayWidth() - 1, bodyBottomExcl - 1);
-
-  // R-38 (round-13): BOTH web frames render the telemetry rows through the one
-  // standard helper (FONT_TINY, 9 px rhythm) — server = 3 rows, client = role
-  // header + the same 3 rows. One size everywhere, all rows fit y=14..54.
-  const int dataX = bodyX + 6;
-  const int maxW = bodyW - 12;
-  const int rowGap = 9;
-
-  char line[64];
-  if (isClient) {
-    u8g2.setFont(FONT_TINY);
-    snprintf(line, sizeof(line), "WiFi client - browser is server");
-    clipToWidth(line, maxW, FONT_TINY);
-    u8g2.drawStr(dataX, bodyY + 10, line);
-  }
-
-  int ty = bodyY + (isClient ? 19 : 12);
-  drawWebDataRow(dataX, ty, "SSID", carWifiSsid[0] ? carWifiSsid : "(connecting...)", maxW);
-  ty += rowGap;
-  drawWebDataRow(dataX, ty, "AP", carWifiAp[0] ? carWifiAp : "(none)", maxW);
-  ty += rowGap;
-  if (carWifiIp[0]) drawWebDataRow(dataX, ty, "IP", carWifiIp, maxW);
-  else drawWebDataRow(dataX, ty, "State", carWifiSsid[0] ? "joined router" : "starting...", maxW);
-
-  // Restore the full clip window: the bottom status bar + later frames must
-  // not inherit the body-only clip guard.
-  u8g2.setClipWindow(0, 0, u8g2.getDisplayWidth() - 1, u8g2.getDisplayHeight() - 1);
-}
+// 2026-12-25: the ESP_SER / ESP_CLI web-mode dashboard is removed — those
+// tokens are retired fleet-wide and no longer exist in MODE_CMDS.
 
 // Show only the mode name centered in the body area (used while browsing modes).
 void drawModePreview(int previewIdx) {
@@ -291,23 +233,13 @@ void drawModePreview(int previewIdx) {
   u8g2.setDrawColor(1);
 
   const char *cmd = (previewIdx >= 0 && previewIdx < MODE_COUNT) ? MODE_CMDS[previewIdx] : nullptr;
-  // R-17/R-19: web modes render their real frame in preview (appears instantly)
-  // and skip the parked mark — the frame is their status.
-  const bool isWebMode = cmd && (strcmp(cmd, "ESP_SER") == 0 || strcmp(cmd, "ESP_CLI") == 0);
 
   // 2026-09-15: mark COMING SOON / IN PROGRESS from car CAPS truth; also
   // draws bottom status + sends buffer (mirrors the centered-title path).
-  // R-22 (round-3): marks for all modes; ESP_CLI WIP = bold WORK IN PROGRESS.
-  // R-29 (round-5): full re-enable — CAPS truth is authoritative for ALL modes
-  // (incl. ESP_CLI), and setCarStub() now guards against single-frame binary
-  // CAP=STUB downgrading an AVAIL_WIP token. Frame routing (drawWebModeDashboard)
-  // stays gated on isWebMode — the mark is always drawn when availability says so.
   if (drawAvailMarkBody(previewIdx)) return;
 
-  // For preview: show dashboard for BT/AUTO/2WD1M/web modes, otherwise centered title.
-  if (isWebMode) {
-    drawWebModeDashboard(strcmp(cmd, "ESP_CLI") == 0);
-  } else if (cmd && strcmp(cmd, "4WD4M") == 0) {
+  // For preview: show dashboard for BT/AUTO/2WD1M, otherwise centered title.
+  if (cmd && strcmp(cmd, "4WD4M") == 0) {
     drawBluetoothDashboard();
   } else if (cmd && strcmp(cmd, "AUTO") == 0) {
     drawAutoDashboard(telemetryAngle, pidKp, pidKi, pidKd, lastOut, lastOff);
@@ -370,22 +302,12 @@ void drawDashboard() {
 
   const char *cmd = (modeIndex >= 0 && modeIndex < MODE_COUNT) ? MODE_CMDS[modeIndex] : nullptr;
 
-  // R-17/R-19: web modes (ESP_SER server / ESP_CLI client) always render
-  // their frame on the ACTIVE dashboard — no availability gate at all (was:
-  // ESP_SER only showed the dashboard once SSID/AP arrived). R-29 (round-5):
-  // the availability MARK is re-enabled for ALL modes too — ESP_CLI shows its
-  // bold WORK IN PROGRESS (car CAPS WIP), and the WIP-guard in setCarStub()
-  // keeps a binary CAP=STUB from downgrading it in a single frame.
-  const bool isWebMode = cmd && (strcmp(cmd, "ESP_SER") == 0 || strcmp(cmd, "ESP_CLI") == 0);
-
   // Mark the ACTIVE mode when the car reports it COMING SOON / IN PROGRESS
-  // (CAPS per-car truth) — all modes, incl. ESP_CLI (WORK IN PROGRESS).
+  // (CAPS per-car truth).
   if (drawAvailMarkBody(modeIndex)) return;
 
-  // For active dashboard: BT, AUTO, 2WD1M and the web modes have dedicated frames.
-  if (isWebMode) {
-    drawWebModeDashboard(strcmp(cmd, "ESP_CLI") == 0);
-  } else if (cmd && strcmp(cmd, "4WD4M") == 0) {
+  // For active dashboard: BT, AUTO, 2WD1M have dedicated frames.
+  if (cmd && strcmp(cmd, "4WD4M") == 0) {
     drawBluetoothDashboard();
   } else if (cmd && strcmp(cmd, "AUTO") == 0) {
     drawAutoDashboard(telemetryAngle, pidKp, pidKi, pidKd, lastOut, lastOff);

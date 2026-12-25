@@ -107,12 +107,14 @@ uint8_t targetAddr[6] = {0};
 // Modes (R-13/X-6: the drive mode is named by OPERATION — 4WD4M, 4-wheel-drive
 // 4-motors — not by transport; R-15/X-8: the wire token is "4WD4M", with "BT"
 // accepted as a permanent legacy alias in mapTokenToModeIndex).)
+// 2026-12-25: ESP_SER and ESP_CLI are retired fleet-wide. The list matches the
+// cars' MODE_REGISTRY (7 modes).
 const char *MODE_NAMES[] = {
-  "4WD4M", "EspWebServer", "PathFollowing", "Obstacle_US",
-  "ObstacleIR", "Manual", "Autonomous", "EspWebClient", "2WD1M"
+  "4WD4M", "PathFollowing", "Obstacle_US",
+  "ObstacleIR", "Manual", "Autonomous", "2WD1M"
 };
-const char *MODE_CMDS[] = { "4WD4M", "ESP_SER", "PATH", "OBS_US", "OBS_IR", "MAN", "AUTO", "ESP_CLI", "2WD1M" };
-const int MODE_COUNT = 9;
+const char *MODE_CMDS[] = { "4WD4M", "PATH", "OBS_US", "OBS_IR", "MAN", "AUTO", "2WD1M" };
+const int MODE_COUNT = MODE_SLOT_CAP;
 int modeIndex = 0;
 int previewModeIndex = -1;
 
@@ -136,16 +138,16 @@ static const unsigned long MODE_CHANGE_FIRST_DELAY_MS = 600UL; // longer first w
 // sourced) and its FULL availability map on the CAPS;... line (2026-09-15,
 // ModeAvail LIVE/WIP/CS per the owner's per-car matrix). Until a car reports a
 // token, the remote keeps its legacy fallback. Reset on every fresh connect.
-static bool s_carStubMap[9] = {};
-static bool s_carStubMapValid[9] = {};
-bool carStubMap[9] = {};
-bool carStubMapValid[9] = {};
+static bool s_carStubMap[MODE_SLOT_CAP] = {};
+static bool s_carStubMapValid[MODE_SLOT_CAP] = {};
+bool carStubMap[MODE_SLOT_CAP] = {};
+bool carStubMapValid[MODE_SLOT_CAP] = {};
 
 // 2026-09-15: 3-state per-mode availability (CAPS=true source of truth).
-static int s_carAvailMap[9] = {};
-static bool s_carAvailMapValid[9] = {};
-int carAvailMap[9] = {};
-bool carAvailMapValid[9] = {};
+static int s_carAvailMap[MODE_SLOT_CAP] = {};
+static bool s_carAvailMapValid[MODE_SLOT_CAP] = {};
+int carAvailMap[MODE_SLOT_CAP] = {};
+bool carAvailMapValid[MODE_SLOT_CAP] = {};
 
 // Legacy hard-coded availability fallback (pre-R-10). With the owner's
 // allow-all + mark decision (2026-09-15) the fallback is: every mode default
@@ -351,6 +353,8 @@ static const char *KEY_CAL_OUT = "calOut";
 static const char *KEY_CAL_OFF = "calOff";
 static const char *KEY_LAST_SPEED = "lastSpeed";
 static const char *KEY_LAST_MODE = "lastMode";
+static const char *KEY_MODE_SCHEMA = "modeVer";
+static const int MODE_SCHEMA_CURRENT = 2;  // 2 = 7 modes (ESP_SER/ESP_CLI retired)
 static const char *KEY_LAST_STEER = "lastSteer";
 static const char *KEY_LAST_TRIM = "lastTrim";  // R-19 (FIN-45)
 #endif
@@ -410,6 +414,14 @@ void loadPersistentState() {
     if (speedValue < SPEED_MIN) speedValue = SPEED_MIN;
     if (speedValue > SPEED_MAX) speedValue = SPEED_MAX;
     int storedMode = prefs.getInt(KEY_LAST_MODE, -1);
+    int modeSchema = prefs.getInt(KEY_MODE_SCHEMA, 1);
+    if (modeSchema < MODE_SCHEMA_CURRENT) {
+      // Saved before ESP_SER/ESP_CLI were retired: convert the old 9-mode index
+      // (0 4WD4M, 1 ESP_SER, 2 PATH, 3 OBS_US, 4 OBS_IR, 5 MAN, 6 AUTO,
+      // 7 ESP_CLI, 8 2WD1M) to the new 7-mode index; retired -> -1.
+      static const int kOldToNew[9] = {0, -1, 1, 2, 3, 4, 5, -1, 6};
+      if (storedMode >= 0 && storedMode < 9) storedMode = kOldToNew[storedMode];
+    }
     if (storedMode >= 0 && storedMode < MODE_COUNT) {
       modeIndex = storedMode;
     }
@@ -457,6 +469,7 @@ void savePersistentState() {
     // Save mirrored speed and mode for UX continuity
     prefs.putInt(KEY_LAST_SPEED, speedValue);
     prefs.putInt(KEY_LAST_MODE, modeIndex);
+    prefs.putInt(KEY_MODE_SCHEMA, MODE_SCHEMA_CURRENT);
 
     // Save mirrored steering setting (2WD1M) for UX continuity
     prefs.putInt(KEY_LAST_STEER, steerValue);
@@ -617,9 +630,7 @@ static int mapTokenToModeIndex(const char *token) {
   // Accept synonyms (X-8: "BT" is the PERMANENT legacy alias for 4WD4M —
   // pre-v1.5.0 cars emit MODE=BT on their STATE lines; both map to index 0.)
   if (strcasecmp(token, "BT") == 0) return 0; // legacy 4WD4M alias
-  if (strcasecmp(token, "ESP_SER") == 0) {
-    for (int i = 0; i < MODE_COUNT; ++i) if (strcmp(MODE_CMDS[i], "ESP_SER") == 0) return i;
-  }
+  // 2026-12-25: ESP_SER / ESP_CLI are retired — unknown tokens return -1.
   return -1;
 }
 

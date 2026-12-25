@@ -8,18 +8,21 @@
 enum Direction { DIR_NONE = -1, DIR_STOP = 0, DIR_FORWARD, DIR_BACKWARD, DIR_LEFT, DIR_RIGHT };
 
 // Added MODE_2WD1M to support car with 1 BO motor + servo steering
+// 2026-12-25: ESP_SER and ESP_CLI are retired fleet-wide (the web layer is the
+// always-on connection channel, not a mode). The list now matches the cars'
+// MODE_REGISTRY: 4WD4M, PATH, OBS_US, OBS_IR, MAN, AUTO, 2WD1M.
 enum ModeType {
   MODE_NONE = -1,
   MODE_BT = 0,
-  MODE_ESP_SER,
   MODE_PATH,
   MODE_OBS_US,
   MODE_OBS_IR,
   MODE_MANUAL,
   MODE_AUTO,
-  MODE_ESP_CLI,
-  MODE_2WD1M   // NEW MODE
+  MODE_2WD1M
 };
+
+#define MODE_SLOT_CAP 7
 
 enum InputMode { INPUT_NONE = -1, INPUT_DRIVE = 0, INPUT_NAV, INPUT_AUTO };
 
@@ -133,8 +136,8 @@ extern int previewModeIndex;
 // Indexed by MODE_CMDS[] index. Until the car reports (or for cars with no
 // CAP support), entries fall back to the remote's legacy availability table.
 // Reset to defaults whenever a new connect starts.
-extern bool carStubMap[9];
-extern bool carStubMapValid[9];
+extern bool carStubMap[MODE_SLOT_CAP];
+extern bool carStubMapValid[MODE_SLOT_CAP];
 void resetCarStubMap();
 void setCarStub(const char *modeToken, bool isStub);
 bool carSaysStub(int idx);
@@ -147,8 +150,8 @@ bool carSaysStub(int idx);
 //   AVAIL_WIP  -> in progress (IN PROGRESS)
 //   AVAIL_LIVE -> functional
 enum CarAvail { AVAIL_UNKNOWN = -1, AVAIL_CS = 0, AVAIL_WIP = 1, AVAIL_LIVE = 2 };
-extern int carAvailMap[9];
-extern bool carAvailMapValid[9];
+extern int carAvailMap[MODE_SLOT_CAP];
+extern bool carAvailMapValid[MODE_SLOT_CAP];
 void setCarAvailModeToken(const char *modeToken, CarAvail avail);
 void applyCapsMap(const char *caps);
 CarAvail carAvailStatus(int idx);

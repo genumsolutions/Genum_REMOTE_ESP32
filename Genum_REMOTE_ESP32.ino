@@ -435,15 +435,11 @@ void loop() {
 
     if (joySwPressedEdge && uiIsDashboard() && modeIndex != MODE_2WD1M) {
       // R-35 (round-8, owner): joystick SW is per-mode.
-      //   MODE_ESP_SER (webserver)  -> saved-networks menu
       //   AUTO                       -> PID calibration toggle
       //   any other mode             -> nothing
+      // 2026-12-25: ESP_SER (and its saved-networks menu shortcut) is retired.
       // R-19: 2WD1M short/hold are handled by the overlay block above.
-      // The old wifiLinked gate is dropped: the network menu only makes sense in
-      // ESP_SER, and calibration must not require a WiFi link.
-      if (modeIndex == MODE_ESP_SER) {
-        uiEnterNetworkMenu();
-      } else if (modeIndex == autoIdx || inputMode == INPUT_AUTO) {
+      if (modeIndex == autoIdx || inputMode == INPUT_AUTO) {
         if (!uiIsCalibrating()) {
           uiEnterCalibration();
           uiSetCalibSelection(0);
